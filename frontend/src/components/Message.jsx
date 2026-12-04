@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { api } from '../api.js';
+
 /** Affiche le **gras** renvoyé par le modèle, sans injecter de HTML. */
 const renderInline = (text) =>
   text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
@@ -12,6 +14,20 @@ const renderInline = (text) =>
 
 export default function Message({ message }) {
   const [open, setOpen] = useState(null);
+  const [feedback, setFeedback] = useState(message.feedback ?? null);
+  // Seules les réponses enregistrées (id numérique, renvoyé en texte par PostgreSQL) se notent.
+  const canRate = message.role === 'assistant' && !message.streaming && /^\d+$/.test(String(message.id));
+
+  const rate = async (value) => {
+    const next = feedback === value ? 0 : value;
+    const previous = feedback;
+    setFeedback(next || null);
+    try {
+      await api.feedback(message.id, next);
+    } catch {
+      setFeedback(previous);
+    }
+  };
   // On garde le numéro d'origine [n] de chaque source ; si la réponse cite des numéros,
   // seules les sources citées sont affichées.
   const all = (message.sources ?? []).map((source, i) => ({ ...source, number: i + 1 }));
@@ -21,7 +37,14 @@ export default function Message({ message }) {
   return (
     <div className={`message ${message.role}`}>
       <div className="bubble">
-        <p className="content">{renderInline(message.content)}</p>
+        {message.streaming && !message.content ? (
+          <p className="content muted">Recherche dans les documents…</p>
+        ) : (
+          <p className="content">
+            {renderInline(message.content)}
+            {message.streaming && <span className="cursor" aria-hidden="true" />}
+          </p>
+        )}
         {sources.length > 0 && (
           <div className="sources">
             <span className="sources-label">Sources :</span>
@@ -44,6 +67,26 @@ export default function Message({ message }) {
             </strong>
             <span>{sources[open].excerpt}</span>
           </blockquote>
+        )}
+        {canRate && (
+          <div className="feedback" aria-label="Cette réponse vous a-t-elle aidé ?">
+            <button
+              className={`rate ${feedback === 1 ? 'active' : ''}`}
+              onClick={() => rate(1)}
+              aria-pressed={feedback === 1}
+              title="Réponse utile"
+            >
+              👍
+            </button>
+            <button
+              className={`rate ${feedback === -1 ? 'active' : ''}`}
+              onClick={() => rate(-1)}
+              aria-pressed={feedback === -1}
+              title="Réponse pas utile"
+            >
+              👎
+            </button>
+          </div>
         )}
       </div>
     </div>
