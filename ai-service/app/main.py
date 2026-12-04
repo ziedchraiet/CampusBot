@@ -1,12 +1,13 @@
 """Micro-service IA de CampusBot (FastAPI). Documentation interactive : /docs"""
 
+import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 
@@ -63,6 +64,13 @@ class Services:
             max_tokens=settings.llm_max_tokens,
         )
         self.rag = RagService(self.retriever, llm)
+
+    def warmup(self) -> None:
+        """Charge les modèles au démarrage : la première question n'attend pas leur chargement."""
+        try:
+            self.retriever.retrieve("préchauffage des modèles", 1)
+        except Exception:  # base vide ou modèle indisponible : chargement à la première question
+            logging.getLogger(__name__).warning("Préchauffage impossible", exc_info=True)
 
     def refresh_lexical_index(self) -> None:
         self.retriever.lexical = LexicalIndex(self.repository.lexical_corpus())
@@ -125,6 +133,7 @@ def create_app(init_services: bool = True) -> FastAPI:
     async def lifespan(app: FastAPI):
         if init_services:
             app.state.services = Services(get_settings())
+            await run_in_threadpool(app.state.services.warmup)
         yield
         if init_services:
             app.state.services.close()
@@ -157,6 +166,25 @@ def create_app(init_services: bool = True) -> FastAPI:
                 detail="Le service de génération est momentanément saturé. "
                 "Réessayez dans une minute.",
             ) from exc
+
+    @app.post("/ask/stream")
+    def ask_stream(payload: AskRequest, services: Services = Depends(get_services)):
+        """Réponse en streaming (Server-Sent Events) : sources, token…, done ou error."""
+
+        def events():
+            try:
+                for name, data in services.rag.ask_stream(payload.question, payload.top_k):
+                    yield f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+            except Exception:
+                logging.getLogger(__name__).exception("Erreur pendant le streaming")
+                detail = json.dumps({"detail": "Erreur interne du service IA."})
+                yield f"event: error\ndata: {detail}\n\n"
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.post("/ingest", response_model=IngestResponse)
     def ingest(services: Services = Depends(get_services)) -> IngestResponse:

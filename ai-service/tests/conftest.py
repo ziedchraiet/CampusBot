@@ -23,9 +23,19 @@ class FakeLLM:
         self.answer = answer
         self.calls = []
 
-    def complete(self, messages):
+    def complete(self, messages, usage=None):
         self.calls.append(messages)
+        if usage is not None:
+            usage.update(prompt_tokens=120, completion_tokens=30)
         return self.answer
+
+    def stream(self, messages, usage=None):
+        self.calls.append(messages)
+        if usage is not None:
+            usage.update(prompt_tokens=120, completion_tokens=30)
+        middle = len(self.answer) // 2
+        yield self.answer[:middle]
+        yield self.answer[middle:]
 
 
 class FakeRetriever:

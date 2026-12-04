@@ -15,10 +15,11 @@ class Settings(BaseSettings):
     chunk_size: int = 800
     chunk_overlap: int = 150
 
-    retrieval_candidates: int = 20
+    # 10 candidats reclassés : même Recall@5 qu'avec 20, latence divisée par 3 (docs/evaluation.md)
+    retrieval_candidates: int = 10
     top_k: int = 5
-    reranker_enabled: bool = False
-    reranker_model: str = "BAAI/bge-reranker-base"
+    reranker_enabled: bool = True
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str = ""

@@ -1,16 +1,32 @@
 """Orchestration : recherche des passages -> génération -> réponse avec sources."""
 
 import logging
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 from app.ingestion import chunk_pages, file_checksum, read_pdf_pages, title_from_filename
-from app.llm import NOT_FOUND_ANSWER, LLMNotConfiguredError, build_messages
+from app.llm import (
+    NOT_FOUND_ANSWER,
+    CitationStream,
+    LLMNotConfiguredError,
+    LLMUnavailableError,
+    build_messages,
+)
 from app.retrieval import Candidate
-from app.schemas import AskResponse, IngestResponse, SkippedFile, Source
+from app.schemas import AskResponse, IngestResponse, SkippedFile, Source, Trace
 
 logger = logging.getLogger(__name__)
 
 EXCERPT_LENGTH = 400
+NOT_CONFIGURED_ANSWER = (
+    "Le modèle de langage n'est pas configuré (LLM_API_KEY manquant). "
+    "Voici les passages les plus pertinents trouvés dans les documents officiels."
+)
+
+
+def elapsed_ms(start: float) -> float:
+    return round((time.perf_counter() - start) * 1000, 1)
 
 
 def to_source(candidate: Candidate) -> Source:
@@ -32,24 +48,82 @@ class RagService:
         self.retriever = retriever
         self.llm = llm
 
-    def ask(self, question: str, top_k: int) -> AskResponse:
-        passages = self.retriever.retrieve(question, top_k)
-        if not passages:
-            return AskResponse(answer=NOT_FOUND_ANSWER, found=False, sources=[])
-        try:
-            answer = self.llm.complete(build_messages(question, passages))
-        except LLMNotConfiguredError:
-            logger.warning("LLM non configuré : renvoi des passages seuls.")
-            answer = (
-                "Le modèle de langage n'est pas configuré (LLM_API_KEY manquant). "
-                "Voici les passages les plus pertinents trouvés dans les documents officiels."
-            )
-        found = NOT_FOUND_ANSWER not in answer
+    def _response(self, answer: str, passages: list[Candidate], trace: Trace) -> AskResponse:
+        found = bool(passages) and NOT_FOUND_ANSWER not in answer
         return AskResponse(
             answer=answer,
             found=found,
             sources=[to_source(p) for p in passages] if found else [],
+            trace=trace,
         )
+
+    def ask(self, question: str, top_k: int) -> AskResponse:
+        start = time.perf_counter()
+        passages = self.retriever.retrieve(question, top_k)
+        trace = Trace(model=getattr(self.llm, "model", None), retrieval_ms=0, total_ms=0)
+        trace.retrieval_ms = elapsed_ms(start)
+        if not passages:
+            trace.total_ms = elapsed_ms(start)
+            return self._response(NOT_FOUND_ANSWER, [], trace)
+        usage: dict = {}
+        generation = time.perf_counter()
+        try:
+            answer = self.llm.complete(build_messages(question, passages), usage)
+        except LLMNotConfiguredError:
+            logger.warning("LLM non configuré : renvoi des passages seuls.")
+            answer = NOT_CONFIGURED_ANSWER
+        trace.generation_ms = elapsed_ms(generation)
+        trace.total_ms = elapsed_ms(start)
+        trace.prompt_tokens = usage.get("prompt_tokens", 0)
+        trace.completion_tokens = usage.get("completion_tokens", 0)
+        return self._response(answer, passages, trace)
+
+    def ask_stream(self, question: str, top_k: int) -> Iterator[tuple[str, dict]]:
+        """Événements (nom, données) : sources, puis token… , puis done (ou error)."""
+        start = time.perf_counter()
+        passages = self.retriever.retrieve(question, top_k)
+        trace = Trace(model=getattr(self.llm, "model", None), retrieval_ms=0, total_ms=0)
+        trace.retrieval_ms = elapsed_ms(start)
+        if not passages:
+            trace.total_ms = elapsed_ms(start)
+            yield "token", {"text": NOT_FOUND_ANSWER}
+            yield "done", self._response(NOT_FOUND_ANSWER, [], trace).model_dump()
+            return
+
+        yield "sources", {"sources": [to_source(p).model_dump() for p in passages]}
+        usage: dict = {}
+        parts: list[str] = []
+        citations = CitationStream()
+        generation = time.perf_counter()
+        try:
+            for piece in self.llm.stream(build_messages(question, passages), usage):
+                if trace.ttft_ms is None:
+                    trace.ttft_ms = elapsed_ms(start)
+                text = citations.feed(piece)
+                if text:
+                    parts.append(text)
+                    yield "token", {"text": text}
+            if tail := citations.flush():
+                parts.append(tail)
+                yield "token", {"text": tail}
+        except LLMNotConfiguredError:
+            parts = [NOT_CONFIGURED_ANSWER]
+            yield "token", {"text": NOT_CONFIGURED_ANSWER}
+        except LLMUnavailableError as exc:
+            logger.warning("Génération interrompue : %s", exc)
+            yield (
+                "error",
+                {
+                    "detail": "Le service de génération est momentanément saturé. "
+                    "Réessayez dans une minute."
+                },
+            )
+            return
+        trace.generation_ms = elapsed_ms(generation)
+        trace.total_ms = elapsed_ms(start)
+        trace.prompt_tokens = usage.get("prompt_tokens", 0)
+        trace.completion_tokens = usage.get("completion_tokens", 0)
+        yield "done", self._response("".join(parts).strip(), passages, trace).model_dump()
 
 
 def ingest_file(
