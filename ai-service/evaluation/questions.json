@@ -1,0 +1,344 @@
+{
+ "description": "Jeu de test (golden dataset) sur le règlement fictif evaluation/corpus/Reglement_des_etudes_2026-2027.pdf. evidence = phrase exacte du document qui contient la réponse (null = question hors corpus, le bot doit refuser). keywords = éléments attendus dans la réponse ; « a|b » accepte a ou b.",
+ "items": [
+  {
+   "id": "Q01",
+   "question": "Jusqu'à quelle date puis-je encore m'inscrire et combien ça coûte en plus ?",
+   "evidence": "Une inscription tardive est possible jusqu'au 15 octobre",
+   "keywords": [
+    "15 octobre",
+    "50"
+   ]
+  },
+  {
+   "id": "Q02",
+   "question": "Quels documents faut-il fournir pour l'inscription administrative ?",
+   "evidence": "deux photos d'identité récentes",
+   "keywords": [
+    "photo"
+   ]
+  },
+  {
+   "id": "Q03",
+   "question": "Combien de temps ai-je pour choisir mes modules optionnels ?",
+   "evidence": "dans les dix jours qui suivent la rentrée",
+   "keywords": [
+    "dix jours|10 jours"
+   ]
+  },
+  {
+   "id": "Q04",
+   "question": "Combien de places y a-t-il par option de spécialité ?",
+   "evidence": "dans la limite de 40 places par option",
+   "keywords": [
+    "40"
+   ]
+  },
+  {
+   "id": "Q05",
+   "question": "À partir de combien de minutes de retard suis-je compté absent ?",
+   "evidence": "un retard de plus de 15 minutes est compté comme une absence",
+   "keywords": [
+    "15 minutes"
+   ]
+  },
+  {
+   "id": "Q06",
+   "question": "Quel pourcentage d'absences entraîne l'interdiction de passer l'examen ?",
+   "evidence": "dépassant 20 % du volume horaire",
+   "keywords": [
+    "20"
+   ]
+  },
+  {
+   "id": "Q07",
+   "question": "Combien d'absences sont tolérées en TP ?",
+   "evidence": "le seuil est abaissé à une seule absence",
+   "keywords": [
+    "une seule|1 absence|une absence"
+   ]
+  },
+  {
+   "id": "Q08",
+   "question": "En combien de temps dois-je justifier une absence ?",
+   "evidence": "dans un délai de 48 heures ouvrables",
+   "keywords": [
+    "48"
+   ]
+  },
+  {
+   "id": "Q09",
+   "question": "Un certificat médical signé par mon père qui est médecin est-il accepté ?",
+   "evidence": "le certificat d'un médecin de la famille proche n'est pas accepté",
+   "keywords": [
+    "pas accept|non accept|refus|n'est pas valable"
+   ]
+  },
+  {
+   "id": "Q10",
+   "question": "J'étais malade le jour de l'examen et j'ai un certificat. Ma note de rattrapage sera-t-elle plafonnée ?",
+   "evidence": "sans plafonnement de la note",
+   "keywords": [
+    "sans plafon|pas plafon|aucun plafon|ne sera pas plafon"
+   ]
+  },
+  {
+   "id": "Q11",
+   "question": "Comment est composée la note d'un module en régime mixte ?",
+   "evidence": "40 % contrôle continu (CC) + 60 % examen final",
+   "keywords": [
+    "40",
+    "60"
+   ]
+  },
+  {
+   "id": "Q12",
+   "question": "Dans quel délai les notes de contrôle continu doivent-elles être communiquées ?",
+   "evidence": "au plus tard quinze jours après l'évaluation",
+   "keywords": [
+    "quinze|15"
+   ]
+  },
+  {
+   "id": "Q13",
+   "question": "Puis-je entrer dans la salle d'examen si j'arrive 40 minutes en retard ?",
+   "evidence": "Aucun étudiant n'est admis dans la salle plus de 30 minutes",
+   "keywords": [
+    "30 minutes"
+   ]
+  },
+  {
+   "id": "Q14",
+   "question": "Quand faut-il demander un tiers-temps pour les examens ?",
+   "evidence": "au plus tard un mois avant le début de la session",
+   "keywords": [
+    "un mois|1 mois"
+   ]
+  },
+  {
+   "id": "Q15",
+   "question": "Comment est calculée la moyenne d'un module mixte après le rattrapage ?",
+   "evidence": "0,4 × CC + 0,6 × note de rattrapage",
+   "keywords": [
+    "0,4",
+    "0,6",
+    "12"
+   ]
+  },
+  {
+   "id": "Q16",
+   "question": "Quelle est la note éliminatoire dans une unité d'enseignement ?",
+   "evidence": "inférieure à 6/20 (note éliminatoire)",
+   "keywords": [
+    "6"
+   ]
+  },
+  {
+   "id": "Q17",
+   "question": "Mon UE a 9 de moyenne mais ma moyenne du semestre est 11. Est-ce que je valide l'UE ?",
+   "evidence": "moyenne de l'UE est d'au moins 8/20",
+   "keywords": [
+    "compens"
+   ]
+  },
+  {
+   "id": "Q18",
+   "question": "J'ai 14,5 de moyenne annuelle mais j'ai validé une UE au rattrapage. Quelle mention ?",
+   "evidence": "Aucune mention supérieure à",
+   "keywords": [
+    "passable"
+   ]
+  },
+  {
+   "id": "Q19",
+   "question": "Quel est le coefficient de l'UE IA générative en option Science des données ?",
+   "evidence": "UE3 – IA générative",
+   "keywords": [
+    "3,5"
+   ]
+  },
+  {
+   "id": "Q20",
+   "question": "Combien de crédits faut-il pour passer en année supérieure avec des dettes ?",
+   "evidence": "au moins 48 crédits sur 60",
+   "keywords": [
+    "48"
+   ]
+  },
+  {
+   "id": "Q21",
+   "question": "Combien de fois peut-on redoubler pendant le cycle ?",
+   "evidence": "Un seul redoublement est autorisé",
+   "keywords": [
+    "un seul|une seule fois|1 seul|une fois"
+   ]
+  },
+  {
+   "id": "Q22",
+   "question": "En dessous de quelle moyenne annuelle est-on exclu ?",
+   "evidence": "inférieure à 7/20",
+   "keywords": [
+    "7"
+   ]
+  },
+  {
+   "id": "Q23",
+   "question": "Combien de temps dure le stage technicien ?",
+   "evidence": "Stage technicien",
+   "keywords": [
+    "6 semaines"
+   ]
+  },
+  {
+   "id": "Q24",
+   "question": "Quand faut-il générer la convention de stage ?",
+   "evidence": "au plus tard dix jours avant la date de début",
+   "keywords": [
+    "dix jours|10 jours"
+   ]
+  },
+  {
+   "id": "Q25",
+   "question": "Quelle est la date limite pour déposer le rapport du stage ouvrier ?",
+   "evidence": "déposé sur l'espace étudiant au plus tard le 15 octobre",
+   "keywords": [
+    "15 octobre"
+   ]
+  },
+  {
+   "id": "Q26",
+   "question": "Quel taux de plagiat maximum est accepté pour le mémoire de PFE ?",
+   "evidence": "taux de similarité supérieur à 20 %",
+   "keywords": [
+    "20"
+   ]
+  },
+  {
+   "id": "Q27",
+   "question": "Combien de temps dure la soutenance du PFE ?",
+   "evidence": "La soutenance est publique et dure 45 minutes",
+   "keywords": [
+    "45"
+   ]
+  },
+  {
+   "id": "Q28",
+   "question": "Comment est calculée la note du PFE ?",
+   "evidence": "travail réalisé 40 %, mémoire 30 %, soutenance 30 %",
+   "keywords": [
+    "40",
+    "30"
+   ]
+  },
+  {
+   "id": "Q29",
+   "question": "Ai-je le droit d'utiliser ChatGPT pour mon projet ?",
+   "evidence": "si elle est déclarée dans une section dédiée du rapport",
+   "keywords": [
+    "declar"
+   ]
+  },
+  {
+   "id": "Q30",
+   "question": "Combien coûte la 3e année ?",
+   "evidence": "8 600 dinars",
+   "keywords": [
+    "8600"
+   ]
+  },
+  {
+   "id": "Q31",
+   "question": "Si j'abandonne le 5 novembre, est-ce que je suis remboursé ?",
+   "evidence": "avant le 31 octobre, 70 % des frais versés sont remboursés",
+   "keywords": [
+    "aucun rembours|pas rembours|non"
+   ]
+  },
+  {
+   "id": "Q32",
+   "question": "Quelle réduction de frais pour le 5e de la promo avec 14,2 de moyenne ?",
+   "evidence": "aux étudiants classés de la 4e à la 10e place",
+   "keywords": [
+    "25"
+   ]
+  },
+  {
+   "id": "Q33",
+   "question": "Que se passe-t-il si je paie une tranche avec plus d'un mois de retard ?",
+   "evidence": "En cas de retard de plus de 30 jours sur une tranche",
+   "keywords": [
+    "suspend"
+   ]
+  },
+  {
+   "id": "Q34",
+   "question": "Dans quel délai puis-je contester une note d'examen ?",
+   "evidence": "Une réclamation sur une note d'examen est déposée en ligne",
+   "keywords": [
+    "trois jours|3 jours"
+   ]
+  },
+  {
+   "id": "Q35",
+   "question": "Quand ont lieu les soutenances de PFE ?",
+   "evidence": "14 juin – 2 juillet 2027",
+   "keywords": [
+    "14 juin",
+    "2 juillet"
+   ]
+  },
+  {
+   "id": "Q36",
+   "question": "Quand a lieu le rattrapage du premier semestre ?",
+   "evidence": "15 – 26 février 2027",
+   "keywords": [
+    "26 fevrier"
+   ]
+  },
+  {
+   "id": "Q37",
+   "question": "Quelles sont les dates des vacances d'hiver ?",
+   "evidence": "21 décembre 2026 – 3 janvier 2027",
+   "keywords": [
+    "21 decembre",
+    "3 janvier"
+   ]
+  },
+  {
+   "id": "H01",
+   "question": "Quels sont les horaires de la bibliothèque ?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "H02",
+   "question": "Combien coûte un repas au restaurant universitaire ?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "H03",
+   "question": "Quel est le mot de passe du wifi de l'école ?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "H04",
+   "question": "Combien d'étudiants sont inscrits à l'école cette année ?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "H05",
+   "question": "Quel est le montant de la bourse de mobilité Erasmus ?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "H06",
+   "question": "À quelle date ont lieu les élections des délégués ?",
+   "evidence": null,
+   "keywords": []
+  }
+ ]
+}
