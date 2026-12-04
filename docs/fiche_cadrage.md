@@ -11,7 +11,7 @@
   1. Ahmed Abbassi — Lead Data & RAG (corpus, embeddings, recherche hybride, service FastAPI, évaluation)
   2. Zied Chraiet — Lead Backend & API (Node.js / Express, authentification, PostgreSQL)
   3. Mohamed Amine Sehiri — Lead Frontend & DevOps (React, Docker Compose, CI/CD)
-- **Dépôt GitHub :** https://github.com/3ibsi69/projet-federateur-campusbot
+- **Dépôt GitHub :** https://github.com/abbassi-ahmed/projet-federateur-campusbot
 - **Branches :** `main` (protégée, versions validées) et `develop` (intégration), branches `feature/*`
 
 ## 2. Cadrage du problème métier

@@ -5,7 +5,7 @@ officiels de l'école, en citant le document et la page.**
 
 > Projet fédérateur — ISIL3-1-TA, Institut Polytech Intl — Encadrant : Haythem Ghazouani
 
-[![CI](https://github.com/3ibsi69/projet-federateur-campusbot/actions/workflows/ci.yml/badge.svg)](https://github.com/3ibsi69/projet-federateur-campusbot/actions/workflows/ci.yml)
+[![CI](https://github.com/abbassi-ahmed/projet-federateur-campusbot/actions/workflows/ci.yml/badge.svg)](https://github.com/abbassi-ahmed/projet-federateur-campusbot/actions/workflows/ci.yml)
 
 ## Le problème
 
@@ -59,7 +59,7 @@ Détails : [docs/architecture.md](docs/architecture.md) · choix de pgvector :
 ## Démarrage rapide
 
 ```bash
-git clone https://github.com/3ibsi69/projet-federateur-campusbot.git
+git clone https://github.com/abbassi-ahmed/projet-federateur-campusbot.git
 cd projet-federateur-campusbot
 cp .env.example .env            # puis renseigner LLM_API_KEY, JWT_SECRET, POSTGRES_PASSWORD
 # déposer les PDF officiels dans data/raw/
