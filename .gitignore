@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Données : les PDF officiels restent hors de Git si besoin (voir data/README.md)
+data/raw/**/*.pdf
+!data/raw/.gitkeep
+
+# Système / IDE
+.DS_Store
+.idea/
+.vscode/
+*.log
