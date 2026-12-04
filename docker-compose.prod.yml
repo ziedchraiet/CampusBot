@@ -1,0 +1,38 @@
+# Déploiement sur un serveur : HTTPS automatique (Caddy + Let's Encrypt), seuls les ports 80/443
+# sont ouverts. Voir docs/deploiement.md.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+
+  ai-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      CORS_ORIGIN: https://${DOMAIN:?Définir DOMAIN dans .env}
+
+  frontend:
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - frontend
+
+volumes:
+  caddy-data:

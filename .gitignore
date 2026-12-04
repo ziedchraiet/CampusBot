@@ -27,3 +27,6 @@ data/raw/**/*.pdf
 .idea/
 .vscode/
 *.log
+
+# Résultats d’évaluation (générés)
+data/eval/
