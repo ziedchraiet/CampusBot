@@ -1,27 +1,56 @@
 /** Client HTTP du micro-service IA (FastAPI). */
-export class AiServiceError extends Error {}
+export class AiServiceError extends Error {
+  /** status : code HTTP renvoyé par le service IA (undefined s'il est injoignable). */
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
 
-export const createAiClient = (baseUrl, { timeoutMs = 90_000 } = {}) => {
-  const call = async (path, options = {}) => {
+  /** Erreur due à la requête (fichier refusé, document introuvable…) et non à une panne. */
+  get isClientError() {
+    return this.status >= 400 && this.status < 500;
+  }
+}
+
+export const createAiClient = (baseUrl, { timeoutMs = 120_000 } = {}) => {
+  const send = async (path, options = {}) => {
     let response;
     try {
-      response = await fetch(`${baseUrl}${path}`, {
-        ...options,
-        headers: { 'content-type': 'application/json', ...options.headers },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      response = await fetch(`${baseUrl}${path}`, { ...options, signal: AbortSignal.timeout(timeoutMs) });
     } catch (err) {
       throw new AiServiceError(`Service IA injoignable : ${err.message}`);
     }
     if (!response.ok) {
-      throw new AiServiceError(`Service IA : HTTP ${response.status}`);
+      const body = await response.json().catch(() => ({}));
+      const detail = typeof body.detail === 'string' ? body.detail : `Service IA : HTTP ${response.status}`;
+      throw new AiServiceError(detail, response.status);
     }
-    return response.json();
+    return response;
   };
 
+  const json = async (path, options = {}) =>
+    (await send(path, { ...options, headers: { 'content-type': 'application/json', ...options.headers } })).json();
+
   return {
-    ask: (question) => call('/ask', { method: 'POST', body: JSON.stringify({ question }) }),
-    listDocuments: () => call('/documents'),
-    reindex: () => call('/ingest', { method: 'POST' }),
+    ask: (question) => json('/ask', { method: 'POST', body: JSON.stringify({ question }) }),
+    listDocuments: () => json('/documents'),
+    reindex: () => json('/ingest', { method: 'POST' }),
+
+    uploadDocument: async (buffer, filename) => {
+      const form = new FormData();
+      form.append('file', new Blob([buffer], { type: 'application/pdf' }), filename);
+      return (await send('/documents', { method: 'POST', body: form })).json();
+    },
+    deleteDocument: async (id) => {
+      await send(`/documents/${id}`, { method: 'DELETE' });
+    },
+    /** Renvoie le PDF sous forme de Buffer. */
+    getDocumentFile: async (id) => {
+      const response = await send(`/documents/${id}/file`);
+      return {
+        buffer: Buffer.from(await response.arrayBuffer()),
+        disposition: response.headers.get('content-disposition'),
+      };
+    },
   };
 };
