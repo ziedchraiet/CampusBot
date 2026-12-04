@@ -41,6 +41,26 @@ const send = async (path, { method = 'GET', body } = {}) => {
   return response;
 };
 
+/** Découpe un flux Server-Sent Events et appelle onEvent(nom, données) pour chaque événement. */
+const readEvents = async (response, onEvent) => {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+    let end;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const event = block.match(/^event: (.*)$/m)?.[1] ?? 'message';
+      const data = block.match(/^data: (.*)$/m)?.[1];
+      if (data) onEvent(event, JSON.parse(data));
+    }
+  }
+};
+
 const request = async (path, options) => {
   const response = await send(path, options);
   return response.status === 204 ? null : response.json();
@@ -52,6 +72,14 @@ export const api = {
   me: () => request('/auth/me'),
   ask: (question, conversationId) =>
     request('/chat', { method: 'POST', body: { question, conversationId } }),
+  /** Question en streaming : événements meta, sources, token, done, error. */
+  askStream: async (question, conversationId, onEvent) => {
+    const response = await send('/chat/stream', { method: 'POST', body: { question, conversationId } });
+    await readEvents(response, onEvent);
+  },
+  feedback: (messageId, value) =>
+    request(`/messages/${messageId}/feedback`, { method: 'PUT', body: { value } }),
+  stats: () => request('/admin/stats'),
   conversations: () => request('/conversations'),
   messages: (id) => request(`/conversations/${id}/messages`),
   documents: () => request('/documents'),

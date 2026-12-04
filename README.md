@@ -84,6 +84,13 @@ le bouton **Documents**, l'admin peut **envoyer des PDF** (glisser-déposer, 20 
 indexés immédiatement, les **ouvrir** et les **supprimer**. Les étudiants voient la liste et peuvent
 ouvrir les PDF pour vérifier une source.
 
+Fonctionnalités :
+
+- réponse affichée **au fil de l'eau** (streaming SSE), avec les sources citées et cliquables ;
+- avis **👍 / 👎** sur chaque réponse ;
+- panneau **Statistiques** (admin) : satisfaction, temps avant le premier mot et temps de réponse
+  (P50/P95), jetons consommés et coût estimé, dernières réponses jugées pas utiles.
+
 ## Développement local
 
 ```bash
@@ -115,6 +122,21 @@ cd frontend && npm run build
 
 La CI GitHub Actions exécute ces trois étapes à chaque push et pull request.
 
+### Évaluation du RAG
+
+Jeu de test : [`ai-service/evaluation/questions.json`](ai-service/evaluation/questions.json)
+(43 questions sur un règlement fictif, dont 6 hors corpus). Résultats et méthode :
+[docs/evaluation.md](docs/evaluation.md).
+
+```bash
+# Indexer le document de test (ou l'envoyer depuis le panneau Documents)
+cp ai-service/evaluation/corpus/*.pdf data/raw/ && docker compose exec ai-service python -m app.cli
+# Recherche seule (sans quota LLM) : Recall@k et MRR pour 4 configurations
+docker compose exec ai-service python -m app.evaluation --out /data/eval
+# + réponses générées et LLM juge (faithfulness, relevance)
+docker compose exec ai-service python -m app.evaluation --generate --judge --out /data/eval
+```
+
 ## Structure du dépôt
 
 ```
@@ -123,8 +145,11 @@ La CI GitHub Actions exécute ces trois étapes à chaque push et pull request.
 ├── frontend/          Interface web (React + Vite)
 ├── database/          Schéma SQL (init.sql)
 ├── data/raw/          Corpus de PDF officiels (non versionné)
-├── docs/              Fiche de cadrage, backlog MoSCoW, architecture, choix de la base
-└── docker-compose.yml
+├── ai-service/evaluation/  Jeu de test et document fictif pour l'évaluation
+├── deploy/            Configuration Caddy (HTTPS) pour la production
+├── docs/              Fiche de cadrage, backlog, architecture, évaluation, déploiement
+├── docker-compose.yml
+└── docker-compose.prod.yml   Surcouche de production (voir docs/deploiement.md)
 ```
 
 ## Documentation du projet
@@ -133,6 +158,8 @@ La CI GitHub Actions exécute ces trois étapes à chaque push et pull request.
 - [Backlog MoSCoW](docs/backlog_moscow.md)
 - [Architecture et schéma de la base](docs/architecture.md)
 - [Choix de la base vectorielle](docs/choix_base_vectorielle.md)
+- [Évaluation du RAG](docs/evaluation.md)
+- [Déploiement en ligne](docs/deploiement.md)
 - [Présentation (PDF)](docs/CampusBot_Presentation.pdf)
 
 ## Méthode de travail
@@ -155,7 +182,8 @@ La CI GitHub Actions exécute ces trois étapes à chaque push et pull request.
 - [x] S1 — Cadrage, backlog MoSCoW, dépôt
 - [x] S2 — Architecture, schéma de la base, Docker Compose, pipeline d'indexation
 - [ ] S2 — Constituer le corpus réel (20 à 50 PDF officiels)
-- [ ] S3 — Jeu de questions de test, mesure Recall@5 et Ragas (faithfulness)
-- [ ] S4–S5 — Réponse en streaming (SSE), votes utile / pas utile
+- [x] S3 — Jeu de questions de test, mesure Recall@k, MRR, faithfulness et relevance
+- [x] S4–S5 — Réponse en streaming (SSE), avis utile / pas utile, traces et statistiques
+- [x] S5 — Envoi et gestion des documents depuis l'application
 - [ ] S6 — Couverture de tests ≥ 80 %, protection des branches
-- [ ] S7 — Mise en production sur un hébergeur cloud
+- [ ] S7 — Mise en production sur un hébergeur cloud (configuration prête : docs/deploiement.md)

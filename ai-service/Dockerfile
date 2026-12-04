@@ -11,6 +11,7 @@ RUN useradd --create-home app \
  && mkdir -p /home/app/.cache/huggingface \
  && chown -R app:app /home/app/.cache
 COPY app ./app
+COPY evaluation ./evaluation
 USER app
 
 EXPOSE 8000

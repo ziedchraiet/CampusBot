@@ -12,6 +12,7 @@ export const createFakeRepo = () => {
     conversations,
     messages,
     ping: async () => true,
+    migrate: async () => {},
     findUserByEmail: async (email) => users.find((u) => u.email === email) ?? null,
     findUserById: async (id) => users.find((u) => u.id === id) ?? null,
     createUser: async ({ email, passwordHash, fullName, role }) => {
@@ -29,10 +30,30 @@ export const createFakeRepo = () => {
     },
     touchConversation: async () => {},
     listMessages: async (conversationId) => messages.filter((m) => m.conversation_id === conversationId),
-    addMessage: async (conversationId, role, content, sources = []) => {
-      const message = { id: messages.length + 1, conversation_id: conversationId, role, content, sources };
+    addMessage: async (conversationId, role, content, sources = [], trace = null) => {
+      const message = { id: messages.length + 1, conversation_id: conversationId, role, content, sources, trace };
       messages.push(message);
-      return message;
+      return { ...message, feedback: null };
+    },
+    setFeedback: async (messageId, userId, value) => {
+      const message = messages.find((m) => m.id === messageId && m.role === 'assistant');
+      const conversation = message && conversations.find((c) => c.id === message.conversation_id);
+      if (!conversation || conversation.user_id !== userId) return null;
+      message.feedback = value;
+      return { id: message.id, feedback: value };
+    },
+    stats: async () => {
+      const answers = messages.filter((m) => m.role === 'assistant');
+      const sum = (key) => answers.reduce((total, m) => total + (m.trace?.[key] ?? 0), 0);
+      return {
+        answers: answers.length,
+        not_found: answers.filter((m) => m.sources.length === 0).length,
+        likes: answers.filter((m) => m.feedback === 1).length,
+        dislikes: answers.filter((m) => m.feedback === -1).length,
+        prompt_tokens: sum('prompt_tokens'),
+        completion_tokens: sum('completion_tokens'),
+        negative: [],
+      };
     },
   };
 };
@@ -41,6 +62,7 @@ export const fakeAnswer = {
   answer: 'Oui, la session de rattrapage est ouverte aux absences justifiées [1].',
   found: true,
   sources: [{ chunk_id: 7, document: 'Règlement des études', filename: 'reglement.pdf', page: 12, excerpt: '…', score: 0.03 }],
+  trace: { retrieval_ms: 40, ttft_ms: 350, total_ms: 1200, prompt_tokens: 1000, completion_tokens: 100 },
 };
 
 export const createFakeAi = () => {
@@ -50,6 +72,24 @@ export const createFakeAi = () => {
     ask: async (question) => {
       calls.push(question);
       return fakeAnswer;
+    },
+    /** Rejoue une réponse en streaming ; failAfter = nombre de jetons avant une coupure. */
+    streamMode: 'ok',
+    askStream: async function askStream(question) {
+      calls.push(question);
+      if (this.streamMode === 'down') throw new AiServiceError('Service IA injoignable', undefined);
+      const mode = this.streamMode;
+      return (async function* events() {
+        yield { event: 'sources', data: { sources: fakeAnswer.sources } };
+        yield { event: 'token', data: { text: 'Oui, la session ' } };
+        if (mode === 'saturated') {
+          yield { event: 'error', data: { detail: 'Le service de génération est momentanément saturé.' } };
+          return;
+        }
+        if (mode === 'crash') throw new Error('connexion coupée');
+        yield { event: 'token', data: { text: fakeAnswer.answer.slice('Oui, la session '.length) } };
+        yield { event: 'done', data: fakeAnswer };
+      })();
     },
     listDocuments: async () => [{ id: 1, title: 'Règlement', filename: 'reglement.pdf', pages: 20, chunks: 40 }],
     reindex: async () => ({ indexed: ['reglement.pdf'], skipped: [], chunks: 40 }),
@@ -80,5 +120,6 @@ export const testConfig = {
 export const buildApp = (overrides = {}) => {
   const repo = overrides.repo ?? createFakeRepo();
   const ai = overrides.ai ?? createFakeAi();
-  return { app: createApp({ repo, ai, config: testConfig }), repo, ai };
+  const config = { ...testConfig, ...overrides.config };
+  return { app: createApp({ repo, ai, config }), repo, ai };
 };

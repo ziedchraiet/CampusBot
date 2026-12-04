@@ -31,7 +31,7 @@ def test_llm_refusal_hides_sources(passages):
 
 def test_missing_llm_key_still_returns_sources(passages):
     class NoKeyLLM:
-        def complete(self, messages):
+        def complete(self, messages, usage=None):
             raise LLMNotConfiguredError
 
     result = RagService(FakeRetriever(passages), NoKeyLLM()).ask("Rattrapage ?", 5)

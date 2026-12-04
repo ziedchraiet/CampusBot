@@ -96,7 +96,7 @@ def test_ask_returns_503_when_llm_is_saturated(make_client, passages):
     from app.llm import LLMUnavailableError
 
     class SaturatedLLM:
-        def complete(self, messages):
+        def complete(self, messages, usage=None):
             raise LLMUnavailableError("quota")
 
     services = FakeServices(passages)

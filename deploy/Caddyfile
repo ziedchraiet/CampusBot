@@ -1,0 +1,12 @@
+# Certificat HTTPS obtenu et renouvelé automatiquement pour {$DOMAIN}.
+{$DOMAIN} {
+	# Le streaming des réponses (SSE) est transmis sans mise en mémoire tampon.
+	reverse_proxy frontend:80 {
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

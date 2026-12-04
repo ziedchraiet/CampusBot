@@ -1,3 +1,5 @@
+import { parseSse } from './sse.js';
+
 /** Client HTTP du micro-service IA (FastAPI). */
 export class AiServiceError extends Error {
   /** status : code HTTP renvoyé par le service IA (undefined s'il est injoignable). */
@@ -16,8 +18,11 @@ export const createAiClient = (baseUrl, { timeoutMs = 120_000 } = {}) => {
   const send = async (path, options = {}) => {
     let response;
     try {
-      response = await fetch(`${baseUrl}${path}`, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+      response = await fetch(`${baseUrl}${path}`, { ...options, signal });
     } catch (err) {
+      if (options.signal?.aborted) throw err;
       throw new AiServiceError(`Service IA injoignable : ${err.message}`);
     }
     if (!response.ok) {
@@ -33,6 +38,16 @@ export const createAiClient = (baseUrl, { timeoutMs = 120_000 } = {}) => {
 
   return {
     ask: (question) => json('/ask', { method: 'POST', body: JSON.stringify({ question }) }),
+    /** Réponse en streaming : itérateur d'événements { event, data } (sources, token, done, error). */
+    askStream: async (question, signal) => {
+      const response = await send('/ask/stream', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ question }),
+        signal,
+      });
+      return parseSse(response.body);
+    },
     listDocuments: () => json('/documents'),
     reindex: () => json('/ingest', { method: 'POST' }),
 

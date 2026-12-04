@@ -25,7 +25,11 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
-      RERANKER_ENABLED: ${RERANKER_ENABLED:-false}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
+      RERANKER_ENABLED: ${RERANKER_ENABLED:-true}
+      RETRIEVAL_CANDIDATES: ${RETRIEVAL_CANDIDATES:-10}
+      RERANKER_MODEL: ${RERANKER_MODEL:-cross-encoder/mmarco-mMiniLMv2-L12-H384-v1}
     volumes:
       - ./data:/data
       - hf-cache:/home/app/.cache/huggingface
@@ -48,6 +52,8 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       AI_SERVICE_URL: http://ai-service:8000
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      LLM_PRICE_INPUT_PER_M: ${LLM_PRICE_INPUT_PER_M:-0}
+      LLM_PRICE_OUTPUT_PER_M: ${LLM_PRICE_OUTPUT_PER_M:-0}
       CORS_ORIGIN: http://localhost:${FRONTEND_PORT:-3000}
     ports:
       - "${BACKEND_PORT:-4000}:4000"

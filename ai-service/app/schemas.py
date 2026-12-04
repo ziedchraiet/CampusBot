@@ -26,10 +26,23 @@ class Source(BaseModel):
     score: float
 
 
+class Trace(BaseModel):
+    """Mesures d'une requête : temps (ms) et jetons consommés."""
+
+    model: str | None = None
+    retrieval_ms: float
+    ttft_ms: float | None = None
+    generation_ms: float = 0.0
+    total_ms: float
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
 class AskResponse(BaseModel):
     answer: str
     found: bool
     sources: list[Source]
+    trace: Trace | None = None
 
 
 class SkippedFile(BaseModel):

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import DocumentsPanel from './DocumentsPanel.jsx';
 import Message from './Message.jsx';
+import StatsPanel from './StatsPanel.jsx';
 
 const EXAMPLES = [
   'Puis-je repasser un examen si j’étais malade ?',
@@ -18,6 +19,7 @@ export default function ChatPage({ user, onLogout }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showDocs, setShowDocs] = useState(false);
+  const [showStats, setShowStats] = useState(false);
   const endRef = useRef(null);
 
   const loadConversations = () => api.conversations().then((d) => setConversations(d.conversations));
@@ -49,16 +51,38 @@ export default function ChatPage({ user, onLogout }) {
     setQuestion('');
     setError('');
     setLoading(true);
-    setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: 'user', content: q, sources: [] }]);
+    const tmpId = `tmp-${Date.now()}`;
+    const streamId = `stream-${Date.now()}`;
+    setMessages((m) => [
+      ...m,
+      { id: tmpId, role: 'user', content: q, sources: [] },
+      { id: streamId, role: 'assistant', content: '', sources: [], streaming: true },
+    ]);
+    const patchStream = (patch) =>
+      setMessages((m) => m.map((msg) => (msg.id === streamId ? { ...msg, ...patch(msg) } : msg)));
+    let started = false;
     try {
-      const data = await api.ask(q, current?.id);
-      setCurrent(data.conversation);
-      setMessages((m) => [...m.slice(0, -1), ...data.messages]);
+      await api.askStream(q, current?.id, (event, data) => {
+        if (event === 'meta') {
+          started = true;
+          setCurrent(data.conversation);
+          setMessages((m) => m.map((msg) => (msg.id === tmpId ? data.userMessage : msg)));
+        } else if (event === 'sources') {
+          patchStream(() => ({ sources: data.sources }));
+        } else if (event === 'token') {
+          patchStream((msg) => ({ content: msg.content + data.text }));
+        } else if (event === 'done') {
+          setMessages((m) => m.map((msg) => (msg.id === streamId ? data.message : msg)));
+        } else if (event === 'error') {
+          setError(data.error);
+          setMessages((m) => m.filter((msg) => msg.id !== streamId));
+        }
+      });
       loadConversations();
     } catch (e) {
       setError(e.message);
-      setMessages((m) => m.slice(0, -1));
-      setQuestion(q);
+      setMessages((m) => m.filter((msg) => msg.id !== streamId && (started || msg.id !== tmpId)));
+      if (!started) setQuestion(q);
     } finally {
       setLoading(false);
     }
@@ -82,6 +106,9 @@ export default function ChatPage({ user, onLogout }) {
         </nav>
         <div className="account">
           <button className="link" onClick={() => setShowDocs(true)}>Documents</button>
+          {user.role === 'admin' && (
+            <button className="link" onClick={() => setShowStats(true)}>Statistiques</button>
+          )}
           <span className="muted">{user.fullName}{user.role === 'admin' ? ' (admin)' : ''}</span>
           <button className="link" onClick={onLogout}>Déconnexion</button>
         </div>
@@ -105,7 +132,6 @@ export default function ChatPage({ user, onLogout }) {
           {messages.map((m) => (
             <Message key={m.id} message={m} />
           ))}
-          {loading && <div className="message assistant"><div className="bubble muted">Recherche dans les documents…</div></div>}
           <div ref={endRef} />
         </div>
 
@@ -128,6 +154,7 @@ export default function ChatPage({ user, onLogout }) {
         </form>
       </main>
 
+      {showStats && <StatsPanel onClose={() => setShowStats(false)} />}
       {showDocs && <DocumentsPanel isAdmin={user.role === 'admin'} onClose={() => setShowDocs(false)} />}
     </div>
   );

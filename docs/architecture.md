@@ -61,6 +61,8 @@ erDiagram
         text role "user | assistant"
         text content
         jsonb sources
+        smallint feedback "1 | -1"
+        jsonb trace "temps, jetons"
     }
     documents {
         int id PK
@@ -90,7 +92,10 @@ Le script complet est dans [`database/init.sql`](../database/init.sql).
 | POST | `/auth/register` | Créer un compte étudiant (admin si l'e-mail est dans `ADMIN_EMAILS`) |
 | POST | `/auth/login` | Connexion, renvoie un jeton JWT |
 | GET | `/auth/me` | Utilisateur connecté |
-| POST | `/chat` | `{question, conversationId?}` → réponse + sources, sauvegardées |
+| POST | `/chat/stream` | `{question, conversationId?}` → flux SSE : `meta`, `sources`, `token`…, `done` (message sauvegardé avec sa trace) ou `error` |
+| POST | `/chat` | Même chose sans streaming (réponse complète en JSON) |
+| PUT | `/messages/:id/feedback` | `{value: 1 \| -1 \| 0}` : avis 👍/👎 sur une de ses réponses |
+| GET | `/admin/stats` | Indicateurs des 30 derniers jours : satisfaction, latences P50/P95, jetons, coût — admin |
 | GET | `/conversations` | Historique de l'utilisateur |
 | GET | `/conversations/:id/messages` | Messages d'une conversation |
 | GET | `/documents` | Documents indexés |
@@ -103,10 +108,32 @@ Le script complet est dans [`database/init.sql`](../database/init.sql).
 
 | Méthode | Route | Description |
 | :--- | :--- | :--- |
-| POST | `/ask` | `{question, top_k}` → `{answer, found, sources[]}` |
+| POST | `/ask/stream` | `{question, top_k}` → flux SSE : `sources`, `token`…, `done` (`{answer, found, sources, trace}`) ou `error` |
+| POST | `/ask` | `{question, top_k}` → `{answer, found, sources[], trace}` |
 | POST | `/ingest` | Indexe les PDF nouveaux ou modifiés de `data/raw` |
 | GET | `/documents` | Liste des documents et nombre de passages |
 | POST | `/documents` | Reçoit un PDF, l'enregistre dans `data/raw` et l'indexe immédiatement |
 | DELETE | `/documents/{id}` | Supprime le document, ses passages et le fichier |
 | GET | `/documents/{id}/file` | Renvoie le PDF |
 | GET | `/health` | État du service et de la base |
+
+## Streaming, traces et avis
+
+1. Le service IA cherche les passages, envoie l'événement `sources`, puis relaie la réponse du LLM
+   morceau par morceau (`token`). Les citations coupées entre deux morceaux (`【1` puis `】`) sont
+   retenues puis normalisées en `[1]`.
+2. Le backend relaie le flux au navigateur (`X-Accel-Buffering: no` pour que nginx ne le mette pas
+   en mémoire tampon). Si l'étudiant ferme l'onglet, la requête au LLM est annulée.
+3. À la fin (`done`), le backend enregistre la réponse avec sa **trace** (`messages.trace`) :
+   temps de recherche, temps avant le premier mot (TTFT), durée de génération, durée totale,
+   jetons d'entrée et de sortie, modèle utilisé.
+4. L'étudiant peut noter chaque réponse 👍/👎 (`messages.feedback`).
+5. Le panneau **Statistiques** (admin) agrège ces traces sur 30 jours : satisfaction, P50/P95 du
+   premier mot et de la réponse complète, jetons et coût estimé (`LLM_PRICE_INPUT_PER_M`,
+   `LLM_PRICE_OUTPUT_PER_M`, en dollars par million de jetons ; 0 avec l'offre gratuite de Groq).
+
+Les traces sont stockées dans PostgreSQL plutôt que dans un outil externe (Langfuse) : aucun
+service ni compte supplémentaire, et les données restent dans l'école.
+
+Quota du LLM : sur une erreur 429 (quota gratuit de Groq dépassé) ou 5xx, le service IA attend
+(`Retry-After`, 20 s max) et réessaie jusqu'à 3 fois ; ensuite il renvoie un message clair.
