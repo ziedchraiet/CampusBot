@@ -7,6 +7,8 @@ const config = loadConfig();
 const repo = createRepository(config.databaseUrl);
 const ai = createAiClient(config.aiServiceUrl);
 
+await repo.migrate();
+
 const server = createApp({ repo, ai, config }).listen(config.port, () => {
   console.log(`Backend CampusBot sur http://localhost:${config.port}`);
 });

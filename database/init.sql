@@ -26,6 +26,11 @@ CREATE TABLE messages (
     role            TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
     content         TEXT NOT NULL,
     sources         JSONB NOT NULL DEFAULT '[]',
+    -- Avis de l'étudiant sur une réponse : 1 = utile, -1 = pas utile
+    feedback        SMALLINT CHECK (feedback IN (-1, 1)),
+    feedback_at     TIMESTAMPTZ,
+    -- Trace de la requête : temps (ms), premier mot, jetons consommés, modèle
+    trace           JSONB,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX messages_conversation_idx ON messages(conversation_id, id);
