@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -45,4 +48,11 @@ class DocumentOut(BaseModel):
     title: str
     filename: str
     pages: int
+    chunks: int
+    updated_at: datetime | None = None
+
+
+class UploadResponse(BaseModel):
+    filename: str
+    status: Literal["indexed", "unchanged"]
     chunks: int

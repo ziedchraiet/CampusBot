@@ -98,11 +98,29 @@ class Repository:
         with self.pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT d.id, d.title, d.filename, d.pages, count(c.id)
+                SELECT d.id, d.title, d.filename, d.pages, count(c.id), d.updated_at
                 FROM documents d LEFT JOIN chunks c ON c.document_id = d.id
-                GROUP BY d.id ORDER BY d.title
+                GROUP BY d.id ORDER BY d.updated_at DESC
                 """
             ).fetchall()
         return [
-            DocumentOut(id=r[0], title=r[1], filename=r[2], pages=r[3], chunks=r[4]) for r in rows
+            DocumentOut(
+                id=r[0], title=r[1], filename=r[2], pages=r[3], chunks=r[4], updated_at=r[5]
+            )
+            for r in rows
         ]
+
+    def get_filename(self, document_id: int) -> str | None:
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "SELECT filename FROM documents WHERE id = %s", (document_id,)
+            ).fetchone()
+        return row[0] if row else None
+
+    def delete_document(self, document_id: int) -> str | None:
+        """Supprime un document et ses passages (ON DELETE CASCADE). Renvoie son nom de fichier."""
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "DELETE FROM documents WHERE id = %s RETURNING filename", (document_id,)
+            ).fetchone()
+        return row[0] if row else None

@@ -52,6 +52,28 @@ class RagService:
         )
 
 
+def ingest_file(
+    repository, embedder, path: Path, name: str, chunk_size: int, chunk_overlap: int
+) -> int | SkippedFile:
+    """Indexe un PDF. Renvoie le nombre de passages, ou la raison pour laquelle il est ignoré."""
+    checksum = file_checksum(path)
+    if repository.get_checksum(name) == checksum:
+        return SkippedFile(filename=name, reason="déjà indexé (inchangé)")
+    try:
+        pages = read_pdf_pages(path)
+    except Exception as exc:  # PDF corrompu ou protégé
+        return SkippedFile(filename=name, reason=f"lecture impossible : {exc}")
+    chunks = chunk_pages(pages, chunk_size, chunk_overlap)
+    if not chunks:
+        return SkippedFile(filename=name, reason="aucun texte (PDF scanné ?)")
+    embeddings = embedder.encode([c.content for c in chunks])
+    repository.replace_document(
+        name, title_from_filename(name), len(pages), checksum, chunks, embeddings
+    )
+    logger.info("Indexé %s : %d pages, %d passages", name, len(pages), len(chunks))
+    return len(chunks)
+
+
 def ingest_directory(
     repository, embedder, data_dir: Path, chunk_size: int, chunk_overlap: int
 ) -> IngestResponse:
@@ -64,25 +86,11 @@ def ingest_directory(
 
     for path in sorted(data_dir.glob("**/*.pdf")):
         name = str(path.relative_to(data_dir))
-        checksum = file_checksum(path)
-        if repository.get_checksum(name) == checksum:
-            skipped.append(SkippedFile(filename=name, reason="déjà indexé (inchangé)"))
-            continue
-        try:
-            pages = read_pdf_pages(path)
-        except Exception as exc:  # PDF corrompu ou protégé
-            skipped.append(SkippedFile(filename=name, reason=f"lecture impossible : {exc}"))
-            continue
-        chunks = chunk_pages(pages, chunk_size, chunk_overlap)
-        if not chunks:
-            skipped.append(SkippedFile(filename=name, reason="aucun texte (PDF scanné ?)"))
-            continue
-        embeddings = embedder.encode([c.content for c in chunks])
-        repository.replace_document(
-            name, title_from_filename(name), len(pages), checksum, chunks, embeddings
-        )
-        indexed.append(name)
-        total_chunks += len(chunks)
-        logger.info("Indexé %s : %d pages, %d passages", name, len(pages), len(chunks))
+        result = ingest_file(repository, embedder, path, name, chunk_size, chunk_overlap)
+        if isinstance(result, SkippedFile):
+            skipped.append(result)
+        else:
+            indexed.append(name)
+            total_chunks += result
 
     return IngestResponse(indexed=indexed, skipped=skipped, chunks=total_chunks)
