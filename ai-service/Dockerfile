@@ -7,7 +7,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
  && pip install --no-cache-dir -r requirements.txt
 
-RUN useradd --create-home app
+RUN useradd --create-home app \
+ && mkdir -p /home/app/.cache/huggingface \
+ && chown -R app:app /home/app/.cache
 COPY app ./app
 USER app
 
