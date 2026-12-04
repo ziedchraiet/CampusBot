@@ -39,7 +39,7 @@ flowchart LR
 | Micro-service IA | Python 3.12 / FastAPI / Pydantic v2 | Indexation PDF, recherche hybride, génération |
 | Base de données | PostgreSQL 16 + pgvector (HNSW) | Données métier et vecteurs dans une seule base |
 | Embeddings | `paraphrase-multilingual-MiniLM-L12-v2` | Vecteurs de 384 dimensions, multilingues |
-| LLM | `llama-3.3-70b-versatile` via Groq (compatible OpenAI) | Réponse à partir des extraits uniquement |
+| LLM | `openai/gpt-oss-120b` via Groq (compatible OpenAI) | Réponse à partir des extraits uniquement |
 | DevOps | Docker Compose, GitHub Actions | Démarrage en une commande, CI |
 
 Pipeline RAG : PDF → découpage par page (~800 caractères) → embeddings → pgvector.

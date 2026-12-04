@@ -1,4 +1,4 @@
-from app.llm import NOT_FOUND_ANSWER, LLMNotConfiguredError, build_messages
+from app.llm import NOT_FOUND_ANSWER, LLMNotConfiguredError, build_messages, normalize_citations
 from app.rag import RagService, to_source
 from tests.conftest import FakeLLM, FakeRetriever
 
@@ -48,3 +48,9 @@ def test_system_prompt_forbids_outside_knowledge(passages):
 def test_excerpt_is_truncated(passages):
     long = passages[0].__class__(9, "D", "d.pdf", 1, "mot " * 300, 0.1)
     assert len(to_source(long).excerpt) <= 401
+
+
+def test_citations_are_normalized():
+    assert (
+        normalize_citations("Oui【2】, voir aussi [^1] et [3].") == "Oui[2], voir aussi [1] et [3]."
+    )

@@ -58,7 +58,7 @@
 | Recherche lexicale | BM25+ en mémoire | Retrouve les références exactes (numéros d'articles) |
 | Fusion | Reciprocal Rank Fusion (k = 60) | Combine les deux classements sans calibrer les scores |
 | Reranker | Cross-Encoder `BAAI/bge-reranker-base` (activable) | Réordonne les 20 candidats, garde le top 5 |
-| LLM | `llama-3.3-70b-versatile` via l'API Groq (compatible OpenAI) | Rapide et gratuit pour un prototype ; remplaçable par configuration |
+| LLM | `openai/gpt-oss-120b` via l'API Groq (compatible OpenAI) | Rapide et gratuit pour un prototype ; remplaçable par configuration |
 | Format de sortie | JSON : `answer`, `found`, `sources[]` (`document`, `filename`, `page`, `excerpt`, `score`) | Affichage des sources cliquables |
 
 Architecture applicative : **React** → **Node.js / Express** (métier, authentification, historique) →
