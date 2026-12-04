@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import multer from 'multer';
 
 import { AiServiceError } from './aiClient.js';
 import { requireAuth } from './middleware/auth.js';
@@ -33,7 +34,14 @@ export const createApp = ({ repo, ai, config }) => {
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     if (err instanceof AiServiceError) {
+      if (err.isClientError) return res.status(err.status).json({ error: err.message });
       return res.status(502).json({ error: 'Le service IA est indisponible, réessayez plus tard.' });
+    }
+    if (err instanceof multer.MulterError) {
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+      return res
+        .status(tooLarge ? 413 : 400)
+        .json({ error: tooLarge ? 'Fichier trop volumineux (20 Mo maximum).' : err.message });
     }
     if (err.type === 'entity.parse.failed') {
       return res.status(400).json({ error: 'Corps de requête JSON invalide.' });

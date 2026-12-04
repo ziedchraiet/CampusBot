@@ -14,7 +14,9 @@ data/
 
 - Les PDF doivent contenir du **texte** (pas seulement des images scannées), sinon ils sont ignorés.
 - Le nom du fichier sert de titre affiché dans les sources : choisissez des noms explicites.
-- Indexation : `docker compose exec ai-service python -m app.cli`, ou bouton « Réindexer » (compte admin).
+- Le plus simple : compte admin → **Documents** → **Choisir des PDF**. Le fichier est enregistré ici et
+  indexé immédiatement.
+- Fichiers copiés à la main dans ce dossier : `docker compose exec ai-service python -m app.cli`.
 - Seuls les fichiers nouveaux ou modifiés sont réindexés (comparaison par empreinte SHA-256).
 
 > Les PDF sont exclus de Git par défaut (`.gitignore`). Si les documents sont publics, retirez la règle

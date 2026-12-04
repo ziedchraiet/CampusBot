@@ -72,7 +72,7 @@ test('renvoie 502 si le service IA est indisponible', async () => {
   assert.equal(res.status, 502);
 });
 
-test('seul un administrateur peut réindexer', async () => {
+test('seul un administrateur peut réindexer (ancien test conservé)', async () => {
   const { app } = buildApp();
   const student = await login(app);
   const admin = await login(app, 'scolarite@ecole.tn');

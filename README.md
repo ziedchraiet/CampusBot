@@ -66,7 +66,8 @@ cp .env.example .env            # puis renseigner LLM_API_KEY, JWT_SECRET, POSTG
 docker compose up --build
 ```
 
-Puis indexer les documents (le premier lancement télécharge le modèle d'embeddings) :
+Ajoutez les documents depuis l'application (compte admin → **Documents**), ou indexez ceux déposés
+dans `data/raw/` (le premier lancement télécharge le modèle d'embeddings) :
 
 ```bash
 docker compose exec ai-service python -m app.cli
@@ -78,8 +79,10 @@ docker compose exec ai-service python -m app.cli
 | http://localhost:8000/docs | Swagger du service IA |
 | http://localhost:4000/api/health | Santé du backend |
 
-Un compte créé avec une adresse listée dans `ADMIN_EMAILS` a le rôle **admin** (scolarité) et peut
-relancer l'indexation depuis l'interface (bouton « Documents »).
+Un compte créé avec une adresse listée dans `ADMIN_EMAILS` a le rôle **admin** (scolarité). Depuis
+le bouton **Documents**, l'admin peut **envoyer des PDF** (glisser-déposer, 20 Mo max), qui sont
+indexés immédiatement, les **ouvrir** et les **supprimer**. Les étudiants voient la liste et peuvent
+ouvrir les PDF pour vérifier une source.
 
 ## Développement local
 

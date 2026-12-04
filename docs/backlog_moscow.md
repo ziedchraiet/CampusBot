@@ -19,7 +19,7 @@ Kanban du projet (GitHub Projects).
 | :-: | :--- | :--- | :-: |
 | US-06 | En tant qu'**étudiant**, je souhaite **créer un compte et me connecter** afin de retrouver mon espace. | - Inscription (e-mail, nom, mot de passe ≥ 8 caractères) et connexion par JWT.<br>- Mot de passe haché (bcrypt).<br>- Routes protégées → 401 sans jeton. | S4 |
 | US-07 | En tant qu'**étudiant**, je souhaite **retrouver l'historique de mes conversations** afin de relire une réponse. | - Liste des conversations, de la plus récente à la plus ancienne.<br>- Un étudiant ne voit jamais les conversations d'un autre (404). | S4–S5 |
-| US-08 | En tant que **scolarité (admin)**, je souhaite **voir la liste des documents indexés et relancer l'indexation** afin de garder le corpus à jour. | - Tableau : titre, pages, nombre de passages.<br>- Bouton « Réindexer » réservé au rôle admin (403 sinon). | S5 |
+| US-08 | En tant que **scolarité (admin)**, je souhaite **ajouter, consulter et supprimer les documents depuis l'application** afin de garder le corpus à jour sans toucher au serveur. | - Envoi de PDF par glisser-déposer (20 Mo max), indexé immédiatement.<br>- Un fichier non PDF ou sans texte est refusé avec un message clair.<br>- Tableau : titre, pages, passages, date d'ajout, boutons Ouvrir / Supprimer.<br>- Envoi et suppression réservés au rôle admin (403 sinon). | S5 |
 
 ## Could have — si le temps le permet
 

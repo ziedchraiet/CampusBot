@@ -4,17 +4,34 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 
 from app.config import Settings, get_settings
+from app.documents import (
+    MAX_UPLOAD_BYTES,
+    DocumentRejectedError,
+    check_pdf,
+    resolve_inside,
+    safe_pdf_name,
+)
 from app.embeddings import CrossEncoderReranker, SentenceTransformerEmbedder
+from app.ingestion import file_checksum
 from app.llm import LLMClient
-from app.rag import RagService, ingest_directory
+from app.rag import RagService, ingest_directory, ingest_file
 from app.repository import Repository
 from app.retrieval import HybridRetriever, LexicalIndex
-from app.schemas import AskRequest, AskResponse, DocumentOut, IngestResponse
+from app.schemas import (
+    AskRequest,
+    AskResponse,
+    DocumentOut,
+    IngestResponse,
+    SkippedFile,
+    UploadResponse,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -56,6 +73,46 @@ class Services:
         if result.indexed:
             self.refresh_lexical_index()
         return result
+
+    @property
+    def data_dir(self) -> Path:
+        return Path(self.settings.data_dir)
+
+    def add_document(self, filename: str, content: bytes) -> UploadResponse:
+        """Enregistre le PDF dans le dossier de données puis l'indexe immédiatement."""
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        path = self.data_dir / filename
+        previous = path.read_bytes() if path.exists() else None
+        path.write_bytes(content)
+        if self.repository.get_checksum(filename) == file_checksum(path):
+            return UploadResponse(filename=filename, status="unchanged", chunks=0)
+
+        s = self.settings
+        result = ingest_file(
+            self.repository, self.embedder, path, filename, s.chunk_size, s.chunk_overlap
+        )
+        if isinstance(result, SkippedFile):
+            if previous is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(previous)
+            raise DocumentRejectedError(f"Document refusé : {result.reason}")
+        self.refresh_lexical_index()
+        return UploadResponse(filename=filename, status="indexed", chunks=result)
+
+    def delete_document(self, document_id: int) -> bool:
+        filename = self.repository.delete_document(document_id)
+        if filename is None:
+            return False
+        path = resolve_inside(self.data_dir, filename)
+        if path:
+            path.unlink(missing_ok=True)
+        self.refresh_lexical_index()
+        return True
+
+    def document_path(self, document_id: int) -> Path | None:
+        filename = self.repository.get_filename(document_id)
+        return resolve_inside(self.data_dir, filename) if filename else None
 
     def close(self) -> None:
         self.pool.close()
@@ -102,6 +159,38 @@ def create_app(init_services: bool = True) -> FastAPI:
     @app.get("/documents", response_model=list[DocumentOut])
     def documents(services: Services = Depends(get_services)) -> list[DocumentOut]:
         return services.repository.list_documents()
+
+    @app.post("/documents", response_model=UploadResponse, status_code=201)
+    async def upload_document(
+        file: UploadFile, services: Services = Depends(get_services)
+    ) -> UploadResponse:
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Fichier trop volumineux (20 Mo maximum).")
+        try:
+            check_pdf(file.filename, content)
+            name = safe_pdf_name(file.filename)
+            return await run_in_threadpool(services.add_document, name, content)
+        except DocumentRejectedError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.delete("/documents/{document_id}", status_code=204)
+    def delete_document(document_id: int, services: Services = Depends(get_services)) -> Response:
+        if not services.delete_document(document_id):
+            raise HTTPException(status_code=404, detail="Document introuvable.")
+        return Response(status_code=204)
+
+    @app.get("/documents/{document_id}/file", response_class=FileResponse)
+    def document_file(document_id: int, services: Services = Depends(get_services)):
+        path = services.document_path(document_id)
+        if path is None:
+            raise HTTPException(status_code=404, detail="Document introuvable.")
+        return FileResponse(
+            path,
+            media_type="application/pdf",
+            filename=path.name,
+            content_disposition_type="inline",
+        )
 
     app.state.get_services = get_services
     return app
