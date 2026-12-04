@@ -1,13 +1,27 @@
 import { useState } from 'react';
 
+/** Affiche le **gras** renvoyé par le modèle, sans injecter de HTML. */
+const renderInline = (text) =>
+  text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+      <strong key={i}>{part.slice(2, -2)}</strong>
+    ) : (
+      part
+    ),
+  );
+
 export default function Message({ message }) {
   const [open, setOpen] = useState(null);
-  const sources = message.sources ?? [];
+  // On garde le numéro d'origine [n] de chaque source ; si la réponse cite des numéros,
+  // seules les sources citées sont affichées.
+  const all = (message.sources ?? []).map((source, i) => ({ ...source, number: i + 1 }));
+  const cited = new Set([...message.content.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+  const sources = cited.size > 0 ? all.filter((s) => cited.has(s.number)) : all;
 
   return (
     <div className={`message ${message.role}`}>
       <div className="bubble">
-        <p className="content">{message.content}</p>
+        <p className="content">{renderInline(message.content)}</p>
         {sources.length > 0 && (
           <div className="sources">
             <span className="sources-label">Sources :</span>
@@ -18,7 +32,7 @@ export default function Message({ message }) {
                 onClick={() => setOpen(open === i ? null : i)}
                 title="Voir l’extrait"
               >
-                [{i + 1}] {s.document}, p. {s.page}
+                [{s.number}] {s.document}, p. {s.page}
               </button>
             ))}
           </div>

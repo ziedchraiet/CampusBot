@@ -86,3 +86,20 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border);
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); max-height: 40vh; }
   .messages, .composer { padding: 12px 16px; }
 }
+
+.small { font-size: 0.85rem; margin: 0; }
+.link.danger { color: var(--danger); }
+.panel { max-width: 760px; }
+.dropzone { border: 2px dashed var(--border); border-radius: 10px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.dropzone p { margin: 0; }
+.dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); }
+.uploads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.upload { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); }
+.upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-message { flex-shrink: 0; color: var(--muted); }
+.upload.done .upload-message { color: var(--accent); font-weight: 600; }
+.upload.error .upload-message { color: var(--danger); white-space: normal; text-align: right; }
+.table-wrap { overflow-x: auto; }
+.doc-title { display: block; font-weight: 600; }
+.doc-file { display: block; font-size: 0.8rem; }
+.actions { white-space: nowrap; display: flex; gap: 12px; }
