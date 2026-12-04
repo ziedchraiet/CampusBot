@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
     llm_timeout_seconds: float = 60.0
+    llm_reasoning_effort: str = "low"
+    llm_max_tokens: int = 1024
 
 
 @lru_cache

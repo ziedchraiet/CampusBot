@@ -20,7 +20,7 @@ from app.documents import (
 )
 from app.embeddings import CrossEncoderReranker, SentenceTransformerEmbedder
 from app.ingestion import file_checksum
-from app.llm import LLMClient
+from app.llm import LLMClient, LLMUnavailableError
 from app.rag import RagService, ingest_directory, ingest_file
 from app.repository import Repository
 from app.retrieval import HybridRetriever, LexicalIndex
@@ -59,6 +59,8 @@ class Services:
             settings.llm_api_key,
             settings.llm_model,
             settings.llm_timeout_seconds,
+            reasoning_effort=settings.llm_reasoning_effort,
+            max_tokens=settings.llm_max_tokens,
         )
         self.rag = RagService(self.retriever, llm)
 
@@ -147,7 +149,14 @@ def create_app(init_services: bool = True) -> FastAPI:
 
     @app.post("/ask", response_model=AskResponse)
     def ask(payload: AskRequest, services: Services = Depends(get_services)) -> AskResponse:
-        return services.rag.ask(payload.question, payload.top_k)
+        try:
+            return services.rag.ask(payload.question, payload.top_k)
+        except LLMUnavailableError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Le service de génération est momentanément saturé. "
+                "Réessayez dans une minute.",
+            ) from exc
 
     @app.post("/ingest", response_model=IngestResponse)
     def ingest(services: Services = Depends(get_services)) -> IngestResponse:
