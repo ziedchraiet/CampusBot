@@ -90,3 +90,17 @@ def test_delete_and_download(make_client, passages, tmp_path):
 
     assert client.delete("/documents/1").status_code == 204
     assert client.delete("/documents/9").status_code == 404
+
+
+def test_ask_returns_503_when_llm_is_saturated(make_client, passages):
+    from app.llm import LLMUnavailableError
+
+    class SaturatedLLM:
+        def complete(self, messages):
+            raise LLMUnavailableError("quota")
+
+    services = FakeServices(passages)
+    services.rag = RagService(FakeRetriever(passages), SaturatedLLM())
+    response = make_client(services).post("/ask", json={"question": "Rattrapage ?"})
+    assert response.status_code == 503
+    assert "saturé" in response.json()["detail"]
