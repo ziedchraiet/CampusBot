@@ -94,7 +94,10 @@ Le script complet est dans [`database/init.sql`](../database/init.sql).
 | GET | `/conversations` | Historique de l'utilisateur |
 | GET | `/conversations/:id/messages` | Messages d'une conversation |
 | GET | `/documents` | Documents indexés |
-| POST | `/admin/reindex` | Relancer l'indexation (admin) |
+| GET | `/documents/:id/file` | Ouvrir le PDF d'origine |
+| POST | `/admin/documents` | Envoyer un PDF (multipart, champ `file`, 20 Mo max) — admin |
+| DELETE | `/admin/documents/:id` | Supprimer un document et ses passages — admin |
+| POST | `/admin/reindex` | Réindexer tout le dossier `data/raw` — admin |
 
 ### Micro-service IA (documentation interactive : http://localhost:8000/docs)
 
@@ -103,4 +106,7 @@ Le script complet est dans [`database/init.sql`](../database/init.sql).
 | POST | `/ask` | `{question, top_k}` → `{answer, found, sources[]}` |
 | POST | `/ingest` | Indexe les PDF nouveaux ou modifiés de `data/raw` |
 | GET | `/documents` | Liste des documents et nombre de passages |
+| POST | `/documents` | Reçoit un PDF, l'enregistre dans `data/raw` et l'indexe immédiatement |
+| DELETE | `/documents/{id}` | Supprime le document, ses passages et le fichier |
+| GET | `/documents/{id}/file` | Renvoie le PDF |
 | GET | `/health` | État du service et de la base |

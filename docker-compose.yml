@@ -27,7 +27,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
       RERANKER_ENABLED: ${RERANKER_ENABLED:-false}
     volumes:
-      - ./data:/data:ro
+      - ./data:/data
       - hf-cache:/home/app/.cache/huggingface
     ports:
       - "${AI_SERVICE_PORT:-8000}:8000"   # Swagger : http://localhost:8000/docs
