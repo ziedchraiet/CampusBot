@@ -70,7 +70,16 @@ def services(tmp_path):
     svc.repository = MemoryRepository()
     svc.embedder = FakeEmbedder()
     svc.retriever = SimpleNamespace(lexical=None)
+    svc.cache = InvalidationCounter()
     return svc
+
+
+class InvalidationCounter:
+    def __init__(self):
+        self.invalidations = 0
+
+    def invalidate(self):
+        self.invalidations += 1
 
 
 def test_upload_indexes_and_saves_the_pdf(services, tmp_path):
@@ -79,12 +88,14 @@ def test_upload_indexes_and_saves_the_pdf(services, tmp_path):
     assert (tmp_path / "a.pdf").exists()
     assert services.repository.docs["a.pdf"]["pages"] == 2
     assert services.retriever.lexical is not None  # index BM25 reconstruit
+    assert services.cache.invalidations == 1  # réponses en cache périmées
 
 
 def test_same_upload_twice_is_unchanged(services):
     pdf = make_pdf(["Article 27"])
     services.add_document("a.pdf", pdf)
     assert services.add_document("a.pdf", pdf).status == "unchanged"
+    assert services.cache.invalidations == 1
 
 
 def test_pdf_without_text_is_rejected_and_not_kept(services, tmp_path):
@@ -96,5 +107,6 @@ def test_pdf_without_text_is_rejected_and_not_kept(services, tmp_path):
 def test_delete_removes_file(services, tmp_path):
     services.add_document("a.pdf", make_pdf(["Article 27"]))
     assert services.delete_document(1) is True
+    assert services.cache.invalidations == 2
     assert not (tmp_path / "a.pdf").exists()
     assert services.document_path(1) is None

@@ -20,6 +20,7 @@ Kanban du projet (GitHub Projects).
 | US-06 | En tant qu'**étudiant**, je souhaite **créer un compte et me connecter** afin de retrouver mon espace. | - Inscription (e-mail, nom, mot de passe ≥ 8 caractères) et connexion par JWT.<br>- Mot de passe haché (bcrypt).<br>- Routes protégées → 401 sans jeton. | S4 |
 | US-07 | En tant qu'**étudiant**, je souhaite **retrouver l'historique de mes conversations** afin de relire une réponse. | - Liste des conversations, de la plus récente à la plus ancienne.<br>- Un étudiant ne voit jamais les conversations d'un autre (404). | S4–S5 |
 | US-08 | En tant que **scolarité (admin)**, je souhaite **ajouter, consulter et supprimer les documents depuis l'application** afin de garder le corpus à jour sans toucher au serveur. | - Envoi de PDF par glisser-déposer (20 Mo max), indexé immédiatement.<br>- Un fichier non PDF ou sans texte est refusé avec un message clair.<br>- Tableau : titre, pages, passages, date d'ajout, boutons Ouvrir / Supprimer.<br>- Envoi et suppression réservés au rôle admin (403 sinon). | S5 |
+| US-11 | En tant qu'**équipe**, je souhaite **mettre en cache les réponses déjà données** afin de répondre instantanément et de préserver le quota gratuit du LLM. | - Une question identique (casse, espaces, ponctuation près) ne rappelle pas le LLM.<br>- Envoyer ou supprimer un document invalide le cache.<br>- Redis en panne : le service répond quand même. | S6 |
 
 ## Could have — si le temps le permet
 
@@ -27,6 +28,7 @@ Kanban du projet (GitHub Projects).
 | :-: | :--- | :--- |
 | US-09 | En tant qu'**étudiant étranger**, je souhaite **poser ma question en anglais** afin de comprendre les règles. | - Une question en anglais reçoit une réponse en anglais, avec les sources françaises. |
 | US-10 | En tant qu'**étudiant**, je souhaite **indiquer si une réponse est utile ou non** afin d'aider à améliorer le bot. | - Boutons 👍 / 👎 sous chaque réponse.<br>- Le vote est enregistré en base, lié au message. |
+| US-12 | En tant qu'**équipe**, je souhaite **des manifests Kubernetes** afin de déployer CampusBot sur un cluster avec autoscaling. | - Ingress (streaming SSE sans tampon), Deployments, HPA, StatefulSet PostgreSQL, Secrets hors Git.<br>- Manifests validés automatiquement dans la CI. |
 
 ## Won't have — exclus explicitement
 

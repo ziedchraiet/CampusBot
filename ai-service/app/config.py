@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str = "low"
     llm_max_tokens: int = 1024
 
+    # Questions en anglais traduites en français avant la recherche (docs/evaluation.md)
+    translation_enabled: bool = True
+    translation_model: str = "openai/gpt-oss-20b"
+
+    # Cache des réponses (vide = désactivé). 24 h : invalidé dès qu'un document change.
+    redis_url: str = ""
+    cache_ttl_seconds: int = 86400
+
 
 @lru_cache
 def get_settings() -> Settings:

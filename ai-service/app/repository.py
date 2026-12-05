@@ -37,7 +37,7 @@ class Repository:
     ) -> int:
         """Insère ou remplace un document et tous ses passages, dans une seule transaction."""
         with self.pool.connection() as conn, conn.transaction():
-            doc_id = conn.execute(
+            row = conn.execute(
                 """
                 INSERT INTO documents (filename, title, pages, checksum)
                 VALUES (%s, %s, %s, %s)
@@ -47,7 +47,9 @@ class Repository:
                 RETURNING id
                 """,
                 (filename, title, pages, checksum),
-            ).fetchone()[0]
+            ).fetchone()
+            assert row is not None  # RETURNING renvoie toujours une ligne
+            doc_id = row[0]
             conn.execute("DELETE FROM chunks WHERE document_id = %s", (doc_id,))
             with conn.cursor() as cur:
                 cur.executemany(

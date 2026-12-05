@@ -30,3 +30,4 @@ data/raw/**/*.pdf
 
 # Résultats d’évaluation (générés)
 data/eval/
+k8s/secret.env

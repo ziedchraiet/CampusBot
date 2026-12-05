@@ -1,6 +1,6 @@
 """Modèles d'embeddings et de reranking (chargés à la première utilisation)."""
 
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -12,9 +12,9 @@ class Embedder(Protocol):
 class SentenceTransformerEmbedder:
     def __init__(self, model_name: str) -> None:
         self.model_name = model_name
-        self._model = None
+        self._model: Any = None  # chargé à la première utilisation
 
-    def _load(self):
+    def _load(self) -> Any:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
@@ -32,7 +32,7 @@ class SentenceTransformerEmbedder:
 class CrossEncoderReranker:
     def __init__(self, model_name: str) -> None:
         self.model_name = model_name
-        self._model = None
+        self._model: Any = None  # chargé à la première question
 
     def score(self, question: str, passages: list[str]) -> list[float]:
         if self._model is None:

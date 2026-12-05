@@ -75,11 +75,13 @@ export const createRepository = (databaseUrl) => {
            count(*) FILTER (WHERE feedback = 1)::int AS likes,
            count(*) FILTER (WHERE feedback = -1)::int AS dislikes,
            count(DISTINCT conversation_id)::int AS conversations,
+           count(*) FILTER (WHERE (trace->>'cached')::boolean)::int AS cached,
            percentile_cont(0.5) WITHIN GROUP (ORDER BY (trace->>'ttft_ms')::float) AS ttft_p50,
            percentile_cont(0.95) WITHIN GROUP (ORDER BY (trace->>'ttft_ms')::float) AS ttft_p95,
            percentile_cont(0.5) WITHIN GROUP (ORDER BY (trace->>'total_ms')::float) AS total_p50,
            percentile_cont(0.95) WITHIN GROUP (ORDER BY (trace->>'total_ms')::float) AS total_p95,
-           avg((trace->>'retrieval_ms')::float) AS retrieval_avg,
+           avg((trace->>'retrieval_ms')::float)
+             FILTER (WHERE NOT coalesce((trace->>'cached')::boolean, false)) AS retrieval_avg,
            coalesce(sum((trace->>'prompt_tokens')::int), 0)::int AS prompt_tokens,
            coalesce(sum((trace->>'completion_tokens')::int), 0)::int AS completion_tokens
          FROM messages WHERE created_at > now() - interval '30 days'`,

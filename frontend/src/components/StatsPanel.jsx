@@ -16,7 +16,11 @@ export default function StatsPanel({ onClose }) {
   }, []);
 
   const tiles = stats && [
-    ['Réponses', num(stats.answers), `${num(stats.conversations)} conversations`],
+    [
+      'Réponses',
+      num(stats.answers),
+      `${num(stats.conversations)} conversations · ${num(stats.cached ?? 0)} depuis le cache`,
+    ],
     ['Satisfaction', pct(stats.satisfaction), `${stats.likes} 👍 · ${stats.dislikes} 👎`],
     ['Sans réponse', pct(stats.answers ? stats.not_found / stats.answers : null), `${stats.not_found} question(s) hors documents`],
     ['Premier mot', ms(stats.ttft_p50), `P95 ${ms(stats.ttft_p95)} · objectif < 800 ms`],

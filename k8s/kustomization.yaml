@@ -1,0 +1,16 @@
+# Déploiement Kubernetes de CampusBot : ./k8s/deploy.sh (voir docs/kubernetes.md)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: campusbot
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: campusbot
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - redis.yaml
+  - ai-service.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml

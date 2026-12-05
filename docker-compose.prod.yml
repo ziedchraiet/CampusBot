@@ -6,6 +6,9 @@ services:
     ports: !reset []
     restart: unless-stopped
 
+  redis:
+    restart: unless-stopped
+
   ai-service:
     ports: !reset []
     restart: unless-stopped

@@ -30,6 +30,7 @@ flowchart LR
     A -- prompt + extraits --> L[LLM<br/>API Groq]
     B --> DB[(PostgreSQL 16<br/>+ pgvector)]
     A --> DB
+    A --> R[(Redis<br/>cache)]
 ```
 
 | Couche | Technologie | Rôle |
@@ -38,13 +39,15 @@ flowchart LR
 | Backend principal | Node.js 22 / Express | Authentification JWT, conversations, historique |
 | Micro-service IA | Python 3.12 / FastAPI / Pydantic v2 | Indexation PDF, recherche hybride, génération |
 | Base de données | PostgreSQL 16 + pgvector (HNSW) | Données métier et vecteurs dans une seule base |
+| Cache | Redis 7 | Réponses déjà données servies sans appel au LLM (quota préservé) |
 | Embeddings | `paraphrase-multilingual-MiniLM-L12-v2` | Vecteurs de 384 dimensions, multilingues |
 | LLM | `openai/gpt-oss-120b` via Groq (compatible OpenAI) | Réponse à partir des extraits uniquement |
-| DevOps | Docker Compose, GitHub Actions | Démarrage en une commande, CI |
+| DevOps | Docker Compose, Kubernetes, GitHub Actions | Démarrage en une commande, manifests K8s, CI |
 
 Pipeline RAG : PDF → découpage par page (~800 caractères) → embeddings → pgvector.
-Question → recherche dense (pgvector) + lexicale (BM25+) → fusion RRF → reranker optionnel
-(`BAAI/bge-reranker-base`) → top 5 → LLM avec consigne stricte → réponse + sources.
+Question → cache Redis → (traduction en français si question en anglais) → recherche dense
+(pgvector) + lexicale (BM25+) → fusion RRF → reranker multilingue
+(`mmarco-mMiniLMv2-L12-H384-v1`) → top 5 → LLM avec consigne stricte → réponse + sources.
 
 Détails : [docs/architecture.md](docs/architecture.md) · choix de pgvector :
 [docs/choix_base_vectorielle.md](docs/choix_base_vectorielle.md)
@@ -115,17 +118,18 @@ cd frontend && npm install && npm run dev     # http://localhost:5173
 ## Tests et qualité
 
 ```bash
-cd ai-service && ruff check . && pytest --cov=app   # LLM, modèles et base remplacés par des doublures
+cd ai-service && ruff check . && mypy && pytest --cov=app   # LLM, modèles, base et Redis remplacés par des doublures
 cd backend && npm test                              # base et service IA en mémoire
 cd frontend && npm run build
 ```
 
-La CI GitHub Actions exécute ces trois étapes à chaque push et pull request.
+La CI GitHub Actions exécute ces étapes à chaque push et pull request, et valide les manifests
+Kubernetes (kustomize + kubeconform). Couverture du service IA : 85 %.
 
 ### Évaluation du RAG
 
 Jeu de test : [`ai-service/evaluation/questions.json`](ai-service/evaluation/questions.json)
-(43 questions sur un règlement fictif, dont 6 hors corpus). Résultats et méthode :
+(58 questions sur un règlement fictif, dont 15 en anglais et 8 hors corpus). Résultats et méthode :
 [docs/evaluation.md](docs/evaluation.md).
 
 ```bash
@@ -147,6 +151,7 @@ docker compose exec ai-service python -m app.evaluation --generate --judge --out
 ├── data/raw/          Corpus de PDF officiels (non versionné)
 ├── ai-service/evaluation/  Jeu de test et document fictif pour l'évaluation
 ├── deploy/            Configuration Caddy (HTTPS) pour la production
+├── k8s/               Manifests Kubernetes (Ingress, Deployments, HPA, StatefulSet PostgreSQL)
 ├── docs/              Fiche de cadrage, backlog, architecture, évaluation, déploiement
 ├── docker-compose.yml
 └── docker-compose.prod.yml   Surcouche de production (voir docs/deploiement.md)
@@ -160,6 +165,7 @@ docker compose exec ai-service python -m app.evaluation --generate --judge --out
 - [Choix de la base vectorielle](docs/choix_base_vectorielle.md)
 - [Évaluation du RAG](docs/evaluation.md)
 - [Déploiement en ligne](docs/deploiement.md)
+- [Déploiement Kubernetes](docs/kubernetes.md)
 - [Présentation (PDF)](docs/CampusBot_Presentation.pdf)
 
 ## Méthode de travail
@@ -185,5 +191,8 @@ docker compose exec ai-service python -m app.evaluation --generate --judge --out
 - [x] S3 — Jeu de questions de test, mesure Recall@k, MRR, faithfulness et relevance
 - [x] S4–S5 — Réponse en streaming (SSE), avis utile / pas utile, traces et statistiques
 - [x] S5 — Envoi et gestion des documents depuis l'application
-- [ ] S6 — Couverture de tests ≥ 80 %, protection des branches
+- [x] S6 — Couverture de tests ≥ 80 % (85 %), typage mypy dans la CI
+- [x] S6 — Questions en anglais (traduction avant recherche), cache Redis des réponses
+- [x] S7 — Manifests Kubernetes (validés dans la CI)
+- [ ] S6 — Protection des branches `main` et `develop` sur GitHub
 - [ ] S7 — Mise en production sur un hébergeur cloud (configuration prête : docs/deploiement.md)

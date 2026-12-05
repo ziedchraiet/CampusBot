@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 
+from app.cache import AnswerCache, fingerprint
 from app.config import Settings, get_settings
 from app.documents import (
     MAX_UPLOAD_BYTES,
@@ -21,8 +22,8 @@ from app.documents import (
 )
 from app.embeddings import CrossEncoderReranker, SentenceTransformerEmbedder
 from app.ingestion import file_checksum
-from app.llm import LLMClient, LLMUnavailableError
-from app.rag import RagService, ingest_directory, ingest_file
+from app.llm import SYSTEM_PROMPT, LLMClient, LLMUnavailableError, http_client
+from app.rag import QueryTranslator, RagService, ingest_directory, ingest_file
 from app.repository import Repository
 from app.retrieval import HybridRetriever, LexicalIndex
 from app.schemas import (
@@ -55,6 +56,7 @@ class Services:
             reranker,
             settings.retrieval_candidates,
         )
+        http = http_client()
         llm = LLMClient(
             settings.llm_base_url,
             settings.llm_api_key,
@@ -62,11 +64,41 @@ class Services:
             settings.llm_timeout_seconds,
             reasoning_effort=settings.llm_reasoning_effort,
             max_tokens=settings.llm_max_tokens,
+            http=http,
         )
-        self.rag = RagService(self.retriever, llm)
+        translator = None
+        if settings.translation_enabled:
+            translator = QueryTranslator(
+                LLMClient(
+                    settings.llm_base_url,
+                    settings.llm_api_key,
+                    settings.translation_model,
+                    timeout=10.0,
+                    max_tokens=256,
+                    max_attempts=2,
+                    http=http,
+                )
+            )
+        self.cache = None
+        if settings.redis_url:
+            import redis
+
+            self.cache = AnswerCache(
+                redis.Redis.from_url(settings.redis_url, socket_timeout=0.5),
+                settings.cache_ttl_seconds,
+                fingerprint(settings.llm_model, SYSTEM_PROMPT, settings.reranker_model),
+            )
+        self.rag = RagService(self.retriever, llm, translator, self.cache)
+
+    def documents_changed(self) -> None:
+        """Nouvel index lexical et réponses en cache périmées."""
+        self.refresh_lexical_index()
+        if self.cache:
+            self.cache.invalidate()
 
     def warmup(self) -> None:
         """Charge les modèles au démarrage : la première question n'attend pas leur chargement."""
+        self.rag.llm.connect()
         try:
             self.retriever.retrieve("préchauffage des modèles", 1)
         except Exception:  # base vide ou modèle indisponible : chargement à la première question
@@ -81,7 +113,7 @@ class Services:
             self.repository, self.embedder, Path(s.data_dir), s.chunk_size, s.chunk_overlap
         )
         if result.indexed:
-            self.refresh_lexical_index()
+            self.documents_changed()
         return result
 
     @property
@@ -107,7 +139,7 @@ class Services:
             else:
                 path.write_bytes(previous)
             raise DocumentRejectedError(f"Document refusé : {result.reason}")
-        self.refresh_lexical_index()
+        self.documents_changed()
         return UploadResponse(filename=filename, status="indexed", chunks=result)
 
     def delete_document(self, document_id: int) -> bool:
@@ -117,7 +149,7 @@ class Services:
         path = resolve_inside(self.data_dir, filename)
         if path:
             path.unlink(missing_ok=True)
-        self.refresh_lexical_index()
+        self.documents_changed()
         return True
 
     def document_path(self, document_id: int) -> Path | None:
