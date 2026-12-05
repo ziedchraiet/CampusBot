@@ -1,0 +1,30 @@
+# Ingress NGINX : /api vers le backend (streaming SSE sans mise en mémoire tampon),
+# le reste vers l'interface.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: campusbot
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-body-size: 25m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: campusbot.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

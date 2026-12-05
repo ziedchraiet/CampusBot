@@ -1,0 +1,106 @@
+# Micro-service IA (FastAPI). Une seule réplique, volontairement :
+# - les PDF envoyés sont stockés sur un volume ReadWriteOnce (un seul pod peut l'écrire) ;
+# - l'index BM25 est gardé en mémoire et reconstruit par le pod qui reçoit le document.
+# Pour monter en charge : stockage objet (S3/MinIO) pour les PDF et index BM25 dans PostgreSQL.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ai-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hf-cache # modèles d'embeddings et reranker (~1 Go), téléchargés une seule fois
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 3Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-service
+spec:
+  selector:
+    app: ai-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-service
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # le volume ReadWriteOnce ne peut pas être monté par deux pods
+  selector:
+    matchLabels:
+      app: ai-service
+  template:
+    metadata:
+      labels:
+        app: ai-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: ai-service
+          image: campusbot/ai-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: campusbot-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: campusbot-secrets
+                  key: POSTGRES_PASSWORD
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: campusbot-secrets
+                  key: LLM_API_KEY
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@db:5432/$(POSTGRES_DB)
+          # premier démarrage : téléchargement des modèles, jusqu'à 10 minutes
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 500m, memory: 1536Mi }
+            limits: { memory: 3Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: hf-cache
+              mountPath: /home/app/.cache/huggingface
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ai-data
+        - name: hf-cache
+          persistentVolumeClaim:
+            claimName: hf-cache
