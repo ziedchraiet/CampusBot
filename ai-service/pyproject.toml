@@ -16,3 +16,17 @@ addopts = "-q"
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+# sentence-transformers, rank-bm25 et pgvector ne publient pas de types
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# bibliothèques de modèles très volumineuses : non analysées (mypy plante sur transformers)
+module = ["sentence_transformers.*", "transformers.*", "torch.*"]
+follow_imports = "skip"
