@@ -1,12 +1,12 @@
 # Évaluation du RAG
 
-Évaluation réalisée le 04/12/2026 avec `python -m app.evaluation` (voir le README pour la
+Évaluation réalisée le 05/12/2026 avec `python -m app.evaluation` (voir le README pour la
 relancer). Résultats bruts : `data/eval/` (non versionné).
 
 ## Méthode
 
 **Jeu de test** : [`ai-service/evaluation/questions.json`](../ai-service/evaluation/questions.json),
-43 questions sur un règlement des études **fictif** de 8 pages (43 articles, 5 tableaux, un
+58 questions sur un règlement des études **fictif** de 8 pages (43 articles, 5 tableaux, un
 calendrier) : [`evaluation/corpus/`](../ai-service/evaluation/corpus/).
 
 - 37 questions ont une réponse dans le document. Pour chacune, on note la **phrase de référence**
@@ -15,6 +15,8 @@ calendrier) : [`evaluation/corpus/`](../ai-service/evaluation/corpus/).
   semestre », « j'abandonne le 5 novembre »).
 - 6 questions sont **hors corpus** (horaires de la bibliothèque, mot de passe du wifi…) : le bot
   doit refuser de répondre.
+- 15 questions sont **en anglais** (13 avec réponse, 2 hors corpus, identifiants `E…`), alors que
+  le corpus est en français (US-09).
 
 **Mesures**
 
@@ -32,6 +34,8 @@ Le corpus indexé compte 3 documents (le règlement + 2 petits documents de test
 
 ## 1. Recherche des passages
 
+Questions en français (37) :
+
 | Configuration | Recall@1 | Recall@3 | Recall@5 | MRR@10 | Latence P50 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Sens seul (pgvector) | 46 % | 76 % | 84 % | 0,62 | 14 ms |
@@ -43,6 +47,15 @@ Reranker : `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (multilingue), appliqué
 candidats de la recherche hybride.
 
 **Choix du reranker** (mêmes questions) :
+
+Questions en anglais (13), après traduction en français (voir § 3) :
+
+| Configuration | Recall@1 | Recall@5 | MRR@10 |
+| :--- | ---: | ---: | ---: |
+| Sens seul (pgvector) | 23 % | 77 % | 0,46 |
+| Mots-clés seuls (BM25) | 46 % | 85 % | 0,65 |
+| Hybride (RRF) | 31 % | 85 % | 0,54 |
+| **Hybride + reranker** | **69 %** | **92 %** | **0,76** |
 
 | Reranker | Candidats reclassés | Recall@5 | MRR@10 | Latence P50 (CPU) |
 | :--- | ---: | ---: | ---: | ---: |
@@ -58,16 +71,21 @@ configuration par défaut (`RERANKER_ENABLED=true`, `RETRIEVAL_CANDIDATES=10`).
 
 Configuration : hybride + reranker, 5 passages envoyés au LLM `openai/gpt-oss-120b` (Groq).
 
-| Métrique | Résultat | Objectif (fiche de cadrage) |
-| :--- | ---: | ---: |
-| Réponses exactes | 100 % (37/37) | |
-| Refus corrects hors corpus | 100 % (6/6) | |
-| Citation vers le bon passage | 100 % | |
-| Faithfulness | 1,00 | ≥ 0,85 ✅ |
-| Answer relevance | 1,00 | ≥ 0,80 ✅ |
-| Recall@5 | 100 % | ≥ 80 % ✅ |
-| Latence totale P50 / P95 | 1,2 s / 2,9 s | P95 < 5 s ✅ |
-| Temps avant le premier mot (streaming) | ≈ 0,9 s | < 800 ms ❌ |
+| Métrique | Français | Anglais | Objectif (fiche de cadrage) |
+| :--- | ---: | ---: | ---: |
+| Réponses exactes | 100 % (37/37) | 85 à 100 % (11 à 13/13) | |
+| Refus corrects hors corpus | 100 % (6/6) | 100 % (2/2) | |
+| Citation vers le bon passage | 100 % | 92 à 100 % | |
+| Faithfulness | 1,00 | 1,00 | ≥ 0,85 ✅ |
+| Answer relevance | 1,00 | 1,00 | ≥ 0,80 ✅ |
+| Recall@5 | 100 % | 85 à 92 % | ≥ 80 % ✅ |
+
+Latence totale (58 questions) : **P50 0,9 s, P95 2,0 s** (objectif P95 < 5 s ✅). Temps avant le
+premier mot : 0,6 à 1,0 s en français, 1,0 à 1,7 s en anglais (traduction) — objectif < 800 ms
+atteint seulement en partie ❌ (voir plus bas).
+
+Les résultats en anglais varient d'une exécution à l'autre (la traduction et la réponse du LLM ne
+sont pas identiques à chaque fois) : nous donnons la fourchette observée sur 2 exécutions.
 
 ### Ce que l'évaluation a permis de corriger
 
@@ -82,9 +100,17 @@ juge qui l'a détectée.
 
 ### Temps avant le premier mot
 
-Mesuré sur les traces enregistrées (requêtes « à chaud ») : environ 350 ms de recherche
-(dont ~330 ms de reranking sur CPU) puis 450 à 600 ms avant le premier mot du LLM, soit ≈ 0,9 s.
-L'objectif de 800 ms n'est pas atteint. Pistes :
+**Un défaut trouvé grâce aux traces** : quand un étudiant restait quelques secondes sans poser de
+question, la réponse suivante commençait après 4 à 5 s. Cause : le client HTTP arrêtait de lire le
+flux du LLM au message `[DONE]`, sans lire la fin ; la connexion était alors fermée au lieu d'être
+réutilisée, et chaque réponse repayait une nouvelle connexion TLS au fournisseur (jusqu'à 4 s
+depuis Docker Desktop). Correction : lire le flux jusqu'au bout, garder les connexions 60 s et
+ouvrir la connexion au démarrage. Un test vérifie que le flux est lu en entier.
+
+Mesures après correction (questions espacées de 15 s, comme de vrais utilisateurs) : environ
+350 ms de recherche (dont ~330 ms de reranking sur CPU) puis 250 à 600 ms avant le premier mot du
+LLM, soit **0,6 à 1,0 s**. L'objectif de 800 ms est atteint pour une partie des questions seulement.
+Pistes :
 
 - désactiver le reranker (`RERANKER_ENABLED=false`) : ≈ 0,6 s, mais Recall@5 passe de 100 % à 92 % ;
 - serveur avec GPU, ou reranker plus petit ;
@@ -93,6 +119,35 @@ L'objectif de 800 ms n'est pas atteint. Pistes :
 Nous gardons le reranker : une réponse juste un peu plus tard vaut mieux qu'une réponse rapide
 fondée sur un mauvais passage. Le premier mot apparaît en moins d'une seconde et la réponse
 complète en 1,2 s en médiane.
+
+## 3. Questions en anglais (US-09)
+
+Le corpus est en français. Trois versions ont été mesurées sur les 15 questions en anglais
+(configuration hybride + reranker, sauf la version 1\*) :
+
+| Version | Réponses exactes | Recall@5 | Problème observé |
+| :--- | ---: | ---: | :--- |
+| 1. Consigne « réponds dans la langue de la question » | 54 %\* | 85 %\* | Réponses en français ; refus à tort quand il faut raisonner (« drop out » ↔ « abandon ») |
+| 2. + langue imposée par le code, refus traduit en anglais | 77 % | 85 % | BM25 ne relie pas « refund » à « remboursement » ; 2 passages non retrouvés |
+| 3. + **traduction de la question** avant la recherche | **85 à 100 %** | **85 à 92 %** | — |
+
+\* Version 1 mesurée par erreur avec la recherche hybride **sans** reranker : elle n'est pas
+directement comparable aux deux suivantes, mais montre les deux défauts corrigés ensuite.
+
+**Version 3** : une question détectée comme anglaise est traduite en français par un petit modèle
+(`openai/gpt-oss-20b`, ~300 ms) avec le vocabulaire du règlement (« repeat a year » →
+« redoublement »). La recherche utilise la traduction ; le LLM reçoit la question d'origine et sa
+traduction, et répond en anglais. Si la traduction échoue, on cherche avec la question d'origine.
+Les questions en français ne sont pas traduites (aucun coût supplémentaire).
+
+## 4. Cache des réponses (Redis)
+
+Une question déjà posée (même texte, à la casse et à la ponctuation près) est servie depuis Redis
+en quelques millisecondes, sans recherche ni appel au LLM : le quota gratuit de Groq (8 000 jetons
+par minute) est préservé. La clé contient la version du corpus, le modèle et les consignes : envoyer
+ou supprimer un document invalide toutes les réponses. Les réponses servies par le cache sont
+marquées `cached` dans les traces et comptées dans le panneau Statistiques. Si Redis tombe, le
+service répond normalement, sans cache.
 
 ## Limites
 

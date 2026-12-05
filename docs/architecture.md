@@ -10,6 +10,7 @@ flowchart LR
     A -- prompt + extraits --> L[LLM<br/>API Groq]
     B --> DB[(PostgreSQL 16<br/>+ pgvector)]
     A --> DB
+    A --> R[(Redis<br/>cache des réponses)]
 ```
 
 | Service | Port | Rôle |
@@ -18,6 +19,7 @@ flowchart LR
 | `backend` | 4000 | Authentification JWT, conversations, historique, appel du service IA |
 | `ai-service` | 8000 | Indexation des PDF, recherche hybride, génération (Swagger : `/docs`) |
 | `db` | 5432 | Données métier + vecteurs des passages |
+| `redis` | — | Cache des réponses déjà données (non exposé, sans persistance) |
 
 ## Pipeline RAG
 
@@ -27,11 +29,14 @@ flowchart LR
       P[PDF data/raw] --> C[Découpage par page<br/>~800 caractères] --> E[Embeddings<br/>MiniLM multilingue] --> V[(chunks.embedding<br/>index HNSW)]
     end
     subgraph Question en ligne
-      Q[Question] --> D[Recherche dense<br/>pgvector top 20]
-      Q --> S[Recherche lexicale<br/>BM25+ top 20]
+      Q[Question] --> K{Déjà en cache ?}
+      K -- oui --> O
+      K -- non --> TR[Traduction en français<br/>si question en anglais]
+      TR --> D[Recherche dense<br/>pgvector top 10]
+      TR --> S[Recherche lexicale<br/>BM25+ top 10]
       D --> R[Fusion RRF]
       S --> R
-      R --> X[Reranker<br/>optionnel] --> T[Top 5] --> G[LLM : répondre<br/>uniquement avec ces extraits] --> O[Réponse + sources]
+      R --> X[Reranker<br/>mmarco multilingue] --> T[Top 5] --> G[LLM : répondre<br/>uniquement avec ces extraits] --> O[Réponse + sources]
     end
 ```
 
@@ -134,6 +139,17 @@ Le script complet est dans [`database/init.sql`](../database/init.sql).
 
 Les traces sont stockées dans PostgreSQL plutôt que dans un outil externe (Langfuse) : aucun
 service ni compte supplémentaire, et les données restent dans l'école.
+
+## Questions en anglais et cache
+
+- **Anglais (US-09)** : le corpus est en français. Une question détectée comme anglaise est traduite
+  en français par un petit modèle (`openai/gpt-oss-20b`) avant la recherche, sinon BM25 ne relie
+  pas « refund » à « remboursement ». Le LLM reçoit la question et sa traduction, et répond en
+  anglais. Mesures : [evaluation.md](evaluation.md#3-questions-en-anglais-us-09).
+- **Cache Redis** : la réponse à une question déjà posée est servie sans recherche ni appel au LLM.
+  Clé = version du corpus + modèle + consignes + question normalisée ; tout envoi ou suppression de
+  document change la version du corpus. Durée de vie 24 h, 64 Mo maximum. Redis en panne : le
+  service répond sans cache.
 
 Quota du LLM : sur une erreur 429 (quota gratuit de Groq dépassé) ou 5xx, le service IA attend
 (`Retry-After`, 20 s max) et réessaie jusqu'à 3 fois ; ensuite il renvoie un message clair.
