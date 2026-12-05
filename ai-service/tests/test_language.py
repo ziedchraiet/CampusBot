@@ -132,8 +132,8 @@ def test_english_question_is_searched_in_french(passages):
     assert retriever.queries == ["Puis-je être remboursé si j'abandonne le 5 novembre ?"] * 2
     assert translator.calls == 1  # mise en cache
     prompt = llm.calls[0][-1]["content"]
-    assert "Can I get a refund" in prompt
-    assert "(Traduction en français : Puis-je être remboursé" in prompt
+    assert "Question : Puis-je être remboursé si j'abandonne le 5 novembre ?" in prompt
+    assert "« Can I get a refund if I drop out on November 5th? ». Réponds en anglais." in prompt
 
 
 def test_french_question_is_not_translated(passages):

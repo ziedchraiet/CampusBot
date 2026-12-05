@@ -99,6 +99,17 @@ def test_fallback_and_errors_are_not_cached(passages):
     assert cache.client.data == {}
 
 
+def test_refusals_are_not_cached(passages):
+    from app.llm import NOT_FOUND_ANSWER
+
+    llm = FakeLLM(NOT_FOUND_ANSWER)
+    rag, cache = make_rag(passages, llm)
+    rag.ask("Mot de passe du wifi ?", 5)
+    rag.ask("Mot de passe du wifi ?", 5)
+    assert len(llm.calls) == 2
+    assert not [k for k in cache.client.data if ":answer:" in k]
+
+
 def test_redis_down_still_answers(passages):
     llm = FakeLLM()
     rag, cache = make_rag(passages, llm, DownRedis())

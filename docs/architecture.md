@@ -144,12 +144,12 @@ service ni compte supplémentaire, et les données restent dans l'école.
 
 - **Anglais (US-09)** : le corpus est en français. Une question détectée comme anglaise est traduite
   en français par un petit modèle (`openai/gpt-oss-20b`) avant la recherche, sinon BM25 ne relie
-  pas « refund » à « remboursement ». Le LLM reçoit la question et sa traduction, et répond en
-  anglais. Mesures : [evaluation.md](evaluation.md#3-questions-en-anglais-us-09).
+  pas « refund » à « remboursement ». Le LLM reçoit la traduction comme question (posée en
+  anglais, elle le rendait trop prudent) et l'original pour répondre en anglais. Mesures : [evaluation.md](evaluation.md#3-questions-en-anglais-us-09).
 - **Cache Redis** : la réponse à une question déjà posée est servie sans recherche ni appel au LLM.
   Clé = version du corpus + modèle + consignes + question normalisée ; tout envoi ou suppression de
-  document change la version du corpus. Durée de vie 24 h, 64 Mo maximum. Redis en panne : le
-  service répond sans cache.
+  document change la version du corpus. Seules les réponses avec sources sont gardées (jamais les
+  refus). Durée de vie 24 h, 64 Mo maximum. Redis en panne : le service répond sans cache.
 
 Quota du LLM : sur une erreur 429 (quota gratuit de Groq dépassé) ou 5xx, le service IA attend
 (`Retry-After`, 20 s max) et réessaie jusqu'à 3 fois ; ensuite il renvoie un message clair.

@@ -150,14 +150,20 @@ def build_messages(
     context = "\n\n".join(
         f"[{i}] ({p.document}, page {p.page})\n{p.content}" for i, p in enumerate(passages, start=1)
     )
-    language = ""
     if translation:
-        language += f"\n(Traduction en français : {translation})"
-    if looks_english(question):
-        language += "\n\n(Question en anglais : réponds en anglais.)"
+        # La question traduite est posée comme une question en français : posée en anglais, le
+        # modèle refusait à tort d'appliquer une règle (« drop out on November 5th »).
+        ask = (
+            f"Question : {translation}\n\n"
+            f"(Question posée en anglais : « {question} ». Réponds en anglais.)"
+        )
+    elif looks_english(question):
+        ask = f"Question : {question}\n\n(Question en anglais : réponds en anglais.)"
+    else:
+        ask = f"Question : {question}"
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Extraits :\n{context}\n\nQuestion : {question}{language}"},
+        {"role": "user", "content": f"Extraits :\n{context}\n\n{ask}"},
     ]
 
 

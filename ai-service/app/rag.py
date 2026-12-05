@@ -94,8 +94,9 @@ class RagService:
         return hit
 
     def _remember(self, question: str, top_k: int, response: AskResponse) -> None:
-        """Seules les réponses produites par le LLM sont mises en cache (pas les dépannages)."""
-        if self.cache and response.answer != NOT_CONFIGURED_ANSWER:
+        """Seules les vraies réponses sont mises en cache : ni les dépannages, ni les refus
+        (un refus à tort resterait servi 24 h ; un refus coûte peu de toute façon)."""
+        if self.cache and response.found and response.answer != NOT_CONFIGURED_ANSWER:
             self.cache.set(question, top_k, response)
 
     def _retrieve(self, question: str, top_k: int) -> tuple[list[Candidate], str | None]:

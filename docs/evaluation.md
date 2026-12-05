@@ -73,19 +73,19 @@ Configuration : hybride + reranker, 5 passages envoyés au LLM `openai/gpt-oss-1
 
 | Métrique | Français | Anglais | Objectif (fiche de cadrage) |
 | :--- | ---: | ---: | ---: |
-| Réponses exactes | 100 % (37/37) | 85 à 100 % (11 à 13/13) | |
+| Réponses exactes | 100 % (37/37) | 100 % (13/13) | |
 | Refus corrects hors corpus | 100 % (6/6) | 100 % (2/2) | |
-| Citation vers le bon passage | 100 % | 92 à 100 % | |
-| Faithfulness | 1,00 | 1,00 | ≥ 0,85 ✅ |
+| Citation vers le bon passage | 100 % | 85 à 92 % | |
+| Faithfulness | 1,00 | 0,95 à 1,00 | ≥ 0,85 ✅ |
 | Answer relevance | 1,00 | 1,00 | ≥ 0,80 ✅ |
-| Recall@5 | 100 % | 85 à 92 % | ≥ 80 % ✅ |
+| Recall@5 | 100 % | 92 % | ≥ 80 % ✅ |
 
 Latence totale (58 questions) : **P50 0,9 s, P95 2,0 s** (objectif P95 < 5 s ✅). Temps avant le
 premier mot : 0,6 à 1,0 s en français, 1,0 à 1,7 s en anglais (traduction) — objectif < 800 ms
 atteint seulement en partie ❌ (voir plus bas).
 
-Les résultats en anglais varient d'une exécution à l'autre (la traduction et la réponse du LLM ne
-sont pas identiques à chaque fois) : nous donnons la fourchette observée sur 2 exécutions.
+Les réponses du LLM ne sont pas identiques d'une exécution à l'autre : pour l'anglais, nous donnons
+la fourchette observée sur 2 exécutions de la version finale.
 
 ### Ce que l'évaluation a permis de corriger
 
@@ -122,22 +122,23 @@ complète en 1,2 s en médiane.
 
 ## 3. Questions en anglais (US-09)
 
-Le corpus est en français. Trois versions ont été mesurées sur les 15 questions en anglais
+Le corpus est en français. Quatre versions ont été mesurées sur les 15 questions en anglais
 (configuration hybride + reranker, sauf la version 1\*) :
 
 | Version | Réponses exactes | Recall@5 | Problème observé |
 | :--- | ---: | ---: | :--- |
 | 1. Consigne « réponds dans la langue de la question » | 54 %\* | 85 %\* | Réponses en français ; refus à tort quand il faut raisonner (« drop out » ↔ « abandon ») |
 | 2. + langue imposée par le code, refus traduit en anglais | 77 % | 85 % | BM25 ne relie pas « refund » à « remboursement » ; 2 passages non retrouvés |
-| 3. + **traduction de la question** avant la recherche | **85 à 100 %** | **85 à 92 %** | — |
+| 3. + traduction de la question avant la recherche | 85 à 100 % | 85 à 92 % | En test réel, « Can I get a refund if I drop out on November 5th? » refusé 4 fois sur 4 : posée en anglais, la question rend le modèle trop prudent |
+| 4. + **la traduction est posée comme la question**, l'original sert seulement à fixer la langue de réponse | **100 %** (2 exécutions) | **92 %** | E08 : bonne réponse, mais justifiée par l'article sur l'exclusion (la phrase « Un seul redoublement est autorisé » n'est pas retrouvée) |
 
 \* Version 1 mesurée par erreur avec la recherche hybride **sans** reranker : elle n'est pas
-directement comparable aux deux suivantes, mais montre les deux défauts corrigés ensuite.
+directement comparable aux suivantes, mais montre les deux défauts corrigés ensuite.
 
-**Version 3** : une question détectée comme anglaise est traduite en français par un petit modèle
-(`openai/gpt-oss-20b`, ~300 ms) avec le vocabulaire du règlement (« repeat a year » →
-« redoublement »). La recherche utilise la traduction ; le LLM reçoit la question d'origine et sa
-traduction, et répond en anglais. Si la traduction échoue, on cherche avec la question d'origine.
+**Version finale** : une question détectée comme anglaise est traduite en français par un petit
+modèle (`openai/gpt-oss-20b`, ~300 ms) avec le vocabulaire du règlement (« repeat a year » →
+« redoublement »). La recherche utilise la traduction, et le LLM reçoit la traduction comme
+question, avec l'original en anglais pour répondre en anglais. Si la traduction échoue, on cherche avec la question d'origine.
 Les questions en français ne sont pas traduites (aucun coût supplémentaire).
 
 ## 4. Cache des réponses (Redis)
@@ -148,6 +149,11 @@ par minute) est préservé. La clé contient la version du corpus, le modèle et
 ou supprimer un document invalide toutes les réponses. Les réponses servies par le cache sont
 marquées `cached` dans les traces et comptées dans le panneau Statistiques. Si Redis tombe, le
 service répond normalement, sans cache.
+
+Seules les réponses fondées sur des sources sont mises en cache, jamais les refus : le test réel
+de la version 3 a montré qu'un refus à tort aurait été resservi pendant 24 h. Mesure en conditions
+réelles (backend → service IA) : **1 245 ms** pour la première question, **47 ms** pour la même
+question reformulée en minuscules sans point d'interrogation, 0 jeton consommé.
 
 ## Limites
 
