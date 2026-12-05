@@ -118,3 +118,31 @@ def test_stream_endpoint_sends_server_sent_events(make_client, passages):
     assert body.startswith("event: sources\n")
     assert "event: token" in body
     assert body.rstrip().split("\n")[-2] == "event: done"
+
+
+def test_llm_stream_reads_to_the_end_so_the_connection_is_reused():
+    """Arrêter la lecture à [DONE] ferme la connexion : chaque réponse repayait le TLS."""
+    finished = []
+
+    class Body(httpx.SyncByteStream):
+        def __iter__(self):
+            yield sse(delta("ok"))
+            yield b"\n"
+            finished.append(True)
+
+    def handler(request):
+        return httpx.Response(200, stream=Body())
+
+    client = LLMClient("https://llm.test/v1", "k", "m", transport=httpx.MockTransport(handler))
+    assert list(client.stream([])) == ["ok"]
+    assert finished == [True]
+
+
+def test_llm_clients_can_share_one_connection_pool():
+    from app.llm import KEEPALIVE_SECONDS, http_client
+
+    shared = http_client()
+    a = LLMClient("https://llm.test/v1", "k", "big", http=shared)
+    b = LLMClient("https://llm.test/v1", "k", "small", timeout=10.0, http=shared)
+    assert a._http is b._http
+    assert shared._transport._pool._keepalive_expiry == KEEPALIVE_SECONDS

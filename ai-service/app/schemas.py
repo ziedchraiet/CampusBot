@@ -36,6 +36,7 @@ class Trace(BaseModel):
     total_ms: float
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cached: bool = False  # réponse servie par le cache Redis, sans appel au LLM
 
 
 class AskResponse(BaseModel):

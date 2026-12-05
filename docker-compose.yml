@@ -17,6 +17,16 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    # cache uniquement : pas de sauvegarde sur disque, 64 Mo max, les plus anciennes clés sortent
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   ai-service:
     build: ./ai-service
     environment:
@@ -30,6 +40,10 @@ services:
       RERANKER_ENABLED: ${RERANKER_ENABLED:-true}
       RETRIEVAL_CANDIDATES: ${RETRIEVAL_CANDIDATES:-10}
       RERANKER_MODEL: ${RERANKER_MODEL:-cross-encoder/mmarco-mMiniLMv2-L12-H384-v1}
+      TRANSLATION_ENABLED: ${TRANSLATION_ENABLED:-true}
+      TRANSLATION_MODEL: ${TRANSLATION_MODEL:-openai/gpt-oss-20b}
+      REDIS_URL: ${REDIS_URL-redis://redis:6379/0}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-86400}
     volumes:
       - ./data:/data
       - hf-cache:/home/app/.cache/huggingface
@@ -37,6 +51,8 @@ services:
       - "${AI_SERVICE_PORT:-8000}:8000"   # Swagger : http://localhost:8000/docs
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]

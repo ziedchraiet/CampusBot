@@ -50,6 +50,7 @@ export const createFakeRepo = () => {
         not_found: answers.filter((m) => m.sources.length === 0).length,
         likes: answers.filter((m) => m.feedback === 1).length,
         dislikes: answers.filter((m) => m.feedback === -1).length,
+        cached: answers.filter((m) => m.trace?.cached).length,
         prompt_tokens: sum('prompt_tokens'),
         completion_tokens: sum('completion_tokens'),
         negative: [],

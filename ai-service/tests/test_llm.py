@@ -63,3 +63,24 @@ def test_missing_key():
 def test_retry_delay_is_capped():
     assert retry_delay(httpx.Response(429, headers={"retry-after": "600"}), 0) == 20.0
     assert retry_delay(httpx.Response(429), 1) == 4.0
+
+
+def test_connect_opens_the_connection_and_ignores_failures():
+    import httpx
+
+    from app.llm import LLMClient
+
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path, request.headers["authorization"]))
+        return httpx.Response(200, json={"data": []})
+
+    LLMClient("https://llm.test/v1", "k", "m", transport=httpx.MockTransport(handler)).connect()
+    assert seen == [("GET", "/v1/models", "Bearer k")]
+
+    def down(request):
+        raise httpx.ConnectError("injoignable")
+
+    LLMClient("https://llm.test/v1", "k", "m", transport=httpx.MockTransport(down)).connect()
+    LLMClient("https://llm.test/v1", "", "m", transport=httpx.MockTransport(down)).connect()

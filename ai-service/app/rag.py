@@ -7,11 +7,14 @@ from pathlib import Path
 
 from app.ingestion import chunk_pages, file_checksum, read_pdf_pages, title_from_filename
 from app.llm import (
-    NOT_FOUND_ANSWER,
     CitationStream,
     LLMNotConfiguredError,
     LLMUnavailableError,
     build_messages,
+    is_refusal,
+    looks_english,
+    refusal_for,
+    translation_messages,
 )
 from app.retrieval import Candidate
 from app.schemas import AskResponse, IngestResponse, SkippedFile, Source, Trace
@@ -19,6 +22,7 @@ from app.schemas import AskResponse, IngestResponse, SkippedFile, Source, Trace
 logger = logging.getLogger(__name__)
 
 EXCERPT_LENGTH = 400
+CACHE_SIZE = 1000
 NOT_CONFIGURED_ANSWER = (
     "Le modèle de langage n'est pas configuré (LLM_API_KEY manquant). "
     "Voici les passages les plus pertinents trouvés dans les documents officiels."
@@ -43,13 +47,63 @@ def to_source(candidate: Candidate) -> Source:
     )
 
 
+class QueryTranslator:
+    """Traduit en français les questions posées en anglais (le corpus est en français).
+
+    La recherche lexicale (BM25) ne peut pas relier « refund » à « remboursement » : on cherche
+    avec la traduction, et le LLM reçoit la question d'origine et sa traduction.
+    """
+
+    def __init__(self, llm) -> None:
+        self.llm = llm
+        self._cache: dict[str, str | None] = {}
+
+    def __call__(self, question: str) -> str | None:
+        if not looks_english(question):
+            return None
+        if question not in self._cache:
+            if len(self._cache) >= CACHE_SIZE:
+                self._cache.clear()
+            try:
+                translation = self.llm.complete(translation_messages(question)).strip()
+            except Exception:  # traduction indisponible : on cherche avec la question d'origine
+                logger.warning("Traduction de la question impossible", exc_info=True)
+                translation = ""
+            self._cache[question] = translation or None
+        return self._cache[question]
+
+
 class RagService:
-    def __init__(self, retriever, llm) -> None:
+    def __init__(self, retriever, llm, translator=None, cache=None) -> None:
         self.retriever = retriever
         self.llm = llm
+        self.translator = translator
+        self.cache = cache
+
+    def _cached(self, question: str, top_k: int, start: float) -> AskResponse | None:
+        hit = self.cache.get(question, top_k) if self.cache else None
+        if hit is not None:
+            elapsed = elapsed_ms(start)
+            hit.trace = Trace(
+                model=getattr(self.llm, "model", None),
+                retrieval_ms=0,
+                ttft_ms=elapsed,
+                total_ms=elapsed,
+                cached=True,
+            )
+        return hit
+
+    def _remember(self, question: str, top_k: int, response: AskResponse) -> None:
+        """Seules les réponses produites par le LLM sont mises en cache (pas les dépannages)."""
+        if self.cache and response.answer != NOT_CONFIGURED_ANSWER:
+            self.cache.set(question, top_k, response)
+
+    def _retrieve(self, question: str, top_k: int) -> tuple[list[Candidate], str | None]:
+        translation = self.translator(question) if self.translator else None
+        return self.retriever.retrieve(translation or question, top_k), translation
 
     def _response(self, answer: str, passages: list[Candidate], trace: Trace) -> AskResponse:
-        found = bool(passages) and NOT_FOUND_ANSWER not in answer
+        found = bool(passages) and not is_refusal(answer)
         return AskResponse(
             answer=answer,
             found=found,
@@ -59,16 +113,18 @@ class RagService:
 
     def ask(self, question: str, top_k: int) -> AskResponse:
         start = time.perf_counter()
-        passages = self.retriever.retrieve(question, top_k)
+        if hit := self._cached(question, top_k, start):
+            return hit
+        passages, translation = self._retrieve(question, top_k)
         trace = Trace(model=getattr(self.llm, "model", None), retrieval_ms=0, total_ms=0)
         trace.retrieval_ms = elapsed_ms(start)
         if not passages:
             trace.total_ms = elapsed_ms(start)
-            return self._response(NOT_FOUND_ANSWER, [], trace)
+            return self._response(refusal_for(question), [], trace)
         usage: dict = {}
         generation = time.perf_counter()
         try:
-            answer = self.llm.complete(build_messages(question, passages), usage)
+            answer = self.llm.complete(build_messages(question, passages, translation), usage)
         except LLMNotConfiguredError:
             logger.warning("LLM non configuré : renvoi des passages seuls.")
             answer = NOT_CONFIGURED_ANSWER
@@ -76,18 +132,27 @@ class RagService:
         trace.total_ms = elapsed_ms(start)
         trace.prompt_tokens = usage.get("prompt_tokens", 0)
         trace.completion_tokens = usage.get("completion_tokens", 0)
-        return self._response(answer, passages, trace)
+        response = self._response(answer, passages, trace)
+        self._remember(question, top_k, response)
+        return response
 
     def ask_stream(self, question: str, top_k: int) -> Iterator[tuple[str, dict]]:
         """Événements (nom, données) : sources, puis token… , puis done (ou error)."""
         start = time.perf_counter()
-        passages = self.retriever.retrieve(question, top_k)
+        if hit := self._cached(question, top_k, start):
+            if hit.sources:
+                yield "sources", {"sources": [s.model_dump() for s in hit.sources]}
+            yield "token", {"text": hit.answer}
+            yield "done", hit.model_dump()
+            return
+        passages, translation = self._retrieve(question, top_k)
         trace = Trace(model=getattr(self.llm, "model", None), retrieval_ms=0, total_ms=0)
         trace.retrieval_ms = elapsed_ms(start)
         if not passages:
             trace.total_ms = elapsed_ms(start)
-            yield "token", {"text": NOT_FOUND_ANSWER}
-            yield "done", self._response(NOT_FOUND_ANSWER, [], trace).model_dump()
+            refusal = refusal_for(question)
+            yield "token", {"text": refusal}
+            yield "done", self._response(refusal, [], trace).model_dump()
             return
 
         yield "sources", {"sources": [to_source(p).model_dump() for p in passages]}
@@ -96,7 +161,7 @@ class RagService:
         citations = CitationStream()
         generation = time.perf_counter()
         try:
-            for piece in self.llm.stream(build_messages(question, passages), usage):
+            for piece in self.llm.stream(build_messages(question, passages, translation), usage):
                 if trace.ttft_ms is None:
                     trace.ttft_ms = elapsed_ms(start)
                 text = citations.feed(piece)
@@ -123,7 +188,9 @@ class RagService:
         trace.total_ms = elapsed_ms(start)
         trace.prompt_tokens = usage.get("prompt_tokens", 0)
         trace.completion_tokens = usage.get("completion_tokens", 0)
-        yield "done", self._response("".join(parts).strip(), passages, trace).model_dump()
+        response = self._response("".join(parts).strip(), passages, trace)
+        self._remember(question, top_k, response)
+        yield "done", response.model_dump()
 
 
 def ingest_file(

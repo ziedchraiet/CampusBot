@@ -1,5 +1,5 @@
 {
- "description": "Jeu de test (golden dataset) sur le règlement fictif evaluation/corpus/Reglement_des_etudes_2026-2027.pdf. evidence = phrase exacte du document qui contient la réponse (null = question hors corpus, le bot doit refuser). keywords = éléments attendus dans la réponse ; « a|b » accepte a ou b.",
+ "description": "Jeu de test (golden dataset) sur le règlement fictif evaluation/corpus/Reglement_des_etudes_2026-2027.pdf. evidence = phrase exacte du document qui contient la réponse (null = question hors corpus, le bot doit refuser). keywords = éléments attendus dans la réponse ; « a|b » accepte a ou b. Les questions E… et EH… sont en anglais (US-09) : le corpus reste en français.",
  "items": [
   {
    "id": "Q01",
@@ -337,6 +337,124 @@
   {
    "id": "H06",
    "question": "À quelle date ont lieu les élections des délégués ?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "E01",
+   "question": "Until what date can I still register, and how much extra does it cost?",
+   "evidence": "Une inscription tardive est possible jusqu'au 15 octobre",
+   "keywords": [
+    "15 octob|october 15|oct. 15",
+    "50"
+   ]
+  },
+  {
+   "id": "E02",
+   "question": "How many minutes late before I am counted as absent?",
+   "evidence": "un retard de plus de 15 minutes est compté comme une absence",
+   "keywords": [
+    "15 minutes"
+   ]
+  },
+  {
+   "id": "E03",
+   "question": "What percentage of absences bans me from taking the exam?",
+   "evidence": "dépassant 20 % du volume horaire",
+   "keywords": [
+    "20"
+   ]
+  },
+  {
+   "id": "E04",
+   "question": "Is a medical certificate signed by my father, who is a doctor, accepted?",
+   "evidence": "le certificat d'un médecin de la famille proche n'est pas accepté",
+   "keywords": [
+    "not accept|no,|not valid|rejected|will not be|is not"
+   ]
+  },
+  {
+   "id": "E05",
+   "question": "How is the grade of a mixed-assessment module calculated?",
+   "evidence": "40 % contrôle continu (CC) + 60 % examen final",
+   "keywords": [
+    "40",
+    "60"
+   ]
+  },
+  {
+   "id": "E06",
+   "question": "Can I enter the exam room if I arrive 40 minutes late?",
+   "evidence": "Aucun étudiant n'est admis dans la salle plus de 30 minutes",
+   "keywords": [
+    "30 minutes"
+   ]
+  },
+  {
+   "id": "E07",
+   "question": "My course unit average is 9 but my semester average is 11. Do I pass the unit?",
+   "evidence": "moyenne de l'UE est d'au moins 8/20",
+   "keywords": [
+    "compens"
+   ]
+  },
+  {
+   "id": "E08",
+   "question": "How many times can I repeat a year during the program?",
+   "evidence": "Un seul redoublement est autorisé",
+   "keywords": [
+    "once|one repeat|only one|a single|1 repeat"
+   ]
+  },
+  {
+   "id": "E09",
+   "question": "How long does the PFE defense last?",
+   "evidence": "La soutenance est publique et dure 45 minutes",
+   "keywords": [
+    "45"
+   ]
+  },
+  {
+   "id": "E10",
+   "question": "Am I allowed to use ChatGPT for my project?",
+   "evidence": "si elle est déclarée dans une section dédiée du rapport",
+   "keywords": [
+    "declar|disclos"
+   ]
+  },
+  {
+   "id": "E11",
+   "question": "How much does the third year cost?",
+   "evidence": "8 600 dinars",
+   "keywords": [
+    "8600|8,600"
+   ]
+  },
+  {
+   "id": "E12",
+   "question": "Can I get a refund if I drop out on November 5th?",
+   "evidence": "avant le 31 octobre, 70 % des frais versés sont remboursés",
+   "keywords": [
+    "no refund|not entitled|not eligible|no,|not be refunded|won't|will not"
+   ]
+  },
+  {
+   "id": "E13",
+   "question": "When is the first-semester resit session?",
+   "evidence": "15 – 26 février 2027",
+   "keywords": [
+    "26 february|february 26|feb"
+   ]
+  },
+  {
+   "id": "EH01",
+   "question": "What are the library opening hours?",
+   "evidence": null,
+   "keywords": []
+  },
+  {
+   "id": "EH02",
+   "question": "What is the school's wifi password?",
    "evidence": null,
    "keywords": []
   }

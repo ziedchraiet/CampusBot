@@ -22,8 +22,9 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
-from app.llm import NOT_FOUND_ANSWER, build_messages
+from app.llm import NOT_FOUND_ANSWER, build_messages, is_refusal
 from app.retrieval import Candidate
 
 KS = (1, 3, 5)
@@ -44,6 +45,18 @@ class EvalItem:
     def answerable(self) -> bool:
         return self.evidence is not None
 
+    @property
+    def language(self) -> str:
+        return language_of(self.id)
+
+
+LANGUAGES = {"fr": "Français", "en": "Anglais"}
+
+
+def language_of(item_id: str) -> str:
+    """Les identifiants E… (et EH… hors corpus) désignent les questions en anglais."""
+    return "en" if item_id.startswith("E") else "fr"
+
 
 def load_dataset(path: Path) -> list[EvalItem]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -59,8 +72,10 @@ def normalize(text: str) -> str:
     return re.sub(r"(?<=\d) (?=\d)", "", text)
 
 
-def relevant_chunk_ids(corpus: list[tuple[int, str]], evidence: str) -> set[int]:
-    """Passages qui contiennent la phrase de référence."""
+def relevant_chunk_ids(corpus: list[tuple[int, str]], evidence: str | None) -> set[int]:
+    """Passages qui contiennent la phrase de référence (aucun pour une question hors corpus)."""
+    if evidence is None:
+        return set()
     needle = normalize(evidence)
     return {chunk_id for chunk_id, content in corpus if needle in normalize(content)}
 
@@ -180,14 +195,17 @@ def evaluate_generation(
     judge=None,
     pause: float = 0.0,
     log: Callable[[str], None] = print,
+    translate: Callable[[str], str | None] | None = None,
 ) -> list[GenerationResult]:
     results = []
     for it in items:
-        relevant = relevant_chunk_ids(corpus, it.evidence) if it.answerable else set()
+        relevant = relevant_chunk_ids(corpus, it.evidence)
         start = time.perf_counter()
         try:
             passages = retrieve(it.question)
-            answer = llm.complete(build_messages(it.question, passages)) if passages else ""
+            translation = translate(it.question) if translate else None
+            messages = build_messages(it.question, passages, translation)
+            answer = llm.complete(messages) if passages else ""
             answer = answer or NOT_FOUND_ANSWER
         except Exception as exc:  # quota épuisé, réseau… : noté, l'évaluation continue
             results.append(
@@ -198,7 +216,7 @@ def evaluate_generation(
             log(f"{it.id} erreur : {exc}")
             continue
         latency = (time.perf_counter() - start) * 1000
-        refused = NOT_FOUND_ANSWER in answer
+        refused = is_refusal(answer)
         if it.answerable:
             correct = not refused and keywords_match(answer, it.keywords)
             cited = [passages[n - 1] for n in cited_numbers(answer) if 0 < n <= len(passages)]
@@ -222,7 +240,7 @@ def evaluate_generation(
     return results
 
 
-def summarize_generation(results: list[GenerationResult]) -> dict[str, float]:
+def summarize_generation(results: list[GenerationResult]) -> dict[str, Any]:
     done = [r for r in results if r.error is None]
     answerable = [r for r in done if r.answerable]
     refusal = [r for r in done if not r.answerable]
@@ -253,11 +271,29 @@ def pct(x: float) -> str:
     return f"{x * 100:.0f} %"
 
 
+def retrieval_by_language(
+    items: list[EvalItem], ranks: dict[str, list[int | None]]
+) -> dict[str, dict[str, dict[str, float]]]:
+    """Recall/MRR par langue, à partir des rangs renvoyés par evaluate_retrieval."""
+    languages = [it.language for it in items if it.answerable]
+    return {
+        name: {
+            lang: retrieval_metrics(
+                [r for r, lg in zip(values, languages, strict=True) if lg == lang]
+            )
+            for lang in LANGUAGES
+            if lang in languages
+        }
+        for name, values in ranks.items()
+    }
+
+
 def render_report(
     meta: dict,
     retrieval: dict[str, dict[str, float]],
     generation: dict | None,
     details: list[GenerationResult],
+    by_language: dict[str, dict[str, dict[str, float]]] | None = None,
 ) -> str:
     lines = [
         "# Évaluation du RAG",
@@ -267,6 +303,7 @@ def render_report(
         f"- Jeu de test : {meta['answerable']} questions avec réponse, "
         f"{meta['unanswerable']} questions hors corpus",
         f"- Modèle d'embeddings : `{meta['embedding_model']}`",
+        f"- Traduction des questions en anglais : {meta.get('translation') or 'non'}",
         "",
         "## Recherche des passages",
         "",
@@ -280,6 +317,20 @@ def render_report(
             f"| {name} | {pct(m['recall@1'])} | {pct(m['recall@3'])} | {pct(m['recall@5'])} "
             f"| {m['mrr@10']:.2f} | {m['latency_p50_ms']:.0f} ms | {m['latency_p95_ms']:.0f} ms |"
         )
+    if by_language and any(len(langs) > 1 for langs in by_language.values()):
+        lines += [
+            "",
+            "### Par langue de la question (corpus en français)",
+            "",
+            "| Configuration | Langue | Recall@1 | Recall@5 | MRR@10 |",
+            "| :--- | :--- | ---: | ---: | ---: |",
+        ]
+        for name, langs in by_language.items():
+            for lang, m in langs.items():
+                lines.append(
+                    f"| {name} | {LANGUAGES[lang]} | {pct(m['recall@1'])} "
+                    f"| {pct(m['recall@5'])} | {m['mrr@10']:.2f} |"
+                )
     if generation:
         g = generation
         lines += [
@@ -300,6 +351,20 @@ def render_report(
             f"| Latence totale P95 | {g['latency_p95_ms'] / 1000:.1f} s |",
             f"| Erreurs (quota, réseau) | {g['errors']} / {g['questions']} |",
         ]
+        languages = sorted({language_of(r.id) for r in details}, key=list(LANGUAGES).index)
+        if len(languages) > 1:
+            lines += [
+                "",
+                "| Langue | Réponses exactes | Refus corrects | Faithfulness |",
+                "| :--- | ---: | ---: | ---: |",
+            ]
+            for lang in languages:
+                sub = summarize_generation([r for r in details if language_of(r.id) == lang])
+                faith = f"{sub['faithfulness']:.2f}" if sub["faithfulness"] is not None else "–"
+                lines.append(
+                    f"| {LANGUAGES[lang]} | {pct(sub['accuracy'])} "
+                    f"| {pct(sub['refusal_accuracy'])} | {faith} |"
+                )
         wrong = [r for r in details if not r.correct]
         if wrong:
             lines += [
@@ -339,11 +404,17 @@ def main() -> None:  # pragma: no cover - exécuté dans le conteneur
         "--config", default="hybride", help="configuration utilisée pour --generate"
     )
     parser.add_argument("--pause", type=float, default=8.0, help="pause entre questions (quota)")
+    parser.add_argument("--lang", choices=["fr", "en"], help="ne garder qu'une langue")
+    parser.add_argument(
+        "--no-translation", action="store_true", help="questions anglaises cherchées telles quelles"
+    )
     args = parser.parse_args()
 
     settings = get_settings()
     services = Services(settings)
     items = load_dataset(Path(args.dataset))
+    if args.lang:
+        items = [it for it in items if it.language == args.lang]
     corpus = services.repository.lexical_corpus()
     repo, embedder, lexical = services.repository, services.embedder, services.retriever.lexical
     candidates = settings.retrieval_candidates
@@ -372,19 +443,26 @@ def main() -> None:  # pragma: no cover - exécuté dans le conteneur
             q, DEPTH
         )
 
+    translate = None if args.no_translation else services.rag.translator
+
+    def translated(search):
+        return lambda q: search((translate(q) if translate else None) or q)
+
+    retrievers = {name: translated(search) for name, search in retrievers.items()}
+
     def ranked_ids(search):
         return lambda q: [c.chunk_id for c in search(q)]
 
     embedder.encode(["préchauffage"])
     for search in retrievers.values():  # charge les modèles avant de mesurer la latence
         search("préchauffage")
-    retrieval, _ = evaluate_retrieval(
+    retrieval, ranks = evaluate_retrieval(
         items, corpus, {name: ranked_ids(s) for name, s in retrievers.items()}
     )
 
     generation, details, config = None, [], None
     if args.generate:
-        config = next(n for n in retrievers if n.startswith(args.config)) if args.config else None
+        config = next(n for n in retrievers if n.startswith(args.config))
         search = retrievers[config]
         llm = services.rag.llm
         judge = (
@@ -393,7 +471,13 @@ def main() -> None:  # pragma: no cover - exécuté dans le conteneur
             else None
         )
         details = evaluate_generation(
-            items, corpus, lambda q: search(q)[: settings.top_k], llm, judge, args.pause
+            items,
+            corpus,
+            lambda q: search(q)[: settings.top_k],
+            llm,
+            judge,
+            args.pause,
+            translate=translate,
         )
         generation = summarize_generation(details)
 
@@ -407,15 +491,20 @@ def main() -> None:  # pragma: no cover - exécuté dans le conteneur
         "embedding_model": settings.embedding_model,
         "llm_model": settings.llm_model,
         "generation_config": config,
+        "translation": None if translate is None else settings.translation_model,
     }
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "rapport.md").write_text(render_report(meta, retrieval, generation, details), "utf-8")
+    (out / "rapport.md").write_text(
+        render_report(meta, retrieval, generation, details, retrieval_by_language(items, ranks)),
+        "utf-8",
+    )
     (out / "resultats.json").write_text(
         json.dumps(
             {
                 "meta": meta,
                 "retrieval": retrieval,
+                "retrieval_by_language": retrieval_by_language(items, ranks),
                 "generation": generation,
                 "details": [asdict(r) for r in details],
             },
