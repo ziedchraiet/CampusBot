@@ -125,7 +125,9 @@ cd frontend && npm run build
 ```
 
 La CI GitHub Actions exécute ces étapes à chaque push et pull request, et valide les manifests
-Kubernetes (kustomize + kubeconform). Couverture du service IA : 88 %.
+Kubernetes (kustomize + kubeconform). Couverture du service IA : 89 %. La CD publie les images
+Docker sur ghcr.io (et déploie `main`), la CT vérifie la qualité du RAG à chaque changement :
+voir [docs/ci_cd_ct.md](docs/ci_cd_ct.md).
 
 ### PoC de la brique IA (séance 3)
 
@@ -180,6 +182,7 @@ docker compose exec ai-service python -m app.evaluation --generate --judge --out
 - [Choix de la base vectorielle](docs/choix_base_vectorielle.md)
 - [Évaluation du RAG](docs/evaluation.md)
 - [Benchmark de la brique IA (séance 3)](docs/ai_benchmark.md)
+- [Chaîne CI / CD / CT](docs/ci_cd_ct.md)
 - [Déploiement en ligne](docs/deploiement.md)
 - [Déploiement Kubernetes](docs/kubernetes.md)
 - [Présentation (PDF)](docs/CampusBot_Presentation.pdf)
