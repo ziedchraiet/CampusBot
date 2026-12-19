@@ -122,8 +122,12 @@ Règles strictes :
 
 
 def normalize_citations(text: str) -> str:
-    """Certains modèles écrivent 【2】 ou [^2] : on uniformise en [2]."""
-    return re.sub(r"【\s*(\d+)\s*】|\[\^(\d+)\]", lambda m: f"[{m.group(1) or m.group(2)}]", text)
+    """Certains modèles écrivent 【2】, 【2†L1-L3】 ou [^2] : on uniformise en [2]."""
+    return re.sub(
+        r"【\s*(\d+)\s*(?:†[^】]*)?】|\[\^(\d+)\]",
+        lambda m: f"[{m.group(1) or m.group(2)}]",
+        text,
+    )
 
 
 TRANSLATION_PROMPT = """Traduis en français la question d'un étudiant d'école d'ingénieurs.
@@ -195,7 +199,7 @@ class CitationStream:
     texte tant qu'un crochet ouvert n'est pas refermé.
     """
 
-    HOLD = 8
+    HOLD = 16  # assez pour « 【12†L10-L30】 »
 
     def __init__(self) -> None:
         self.pending = ""
