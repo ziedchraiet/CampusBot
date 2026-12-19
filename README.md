@@ -79,6 +79,7 @@ docker compose exec ai-service python -m app.cli
 | URL | Service |
 | :--- | :--- |
 | http://localhost:3000 | Application CampusBot |
+| http://localhost:3000/api/docs | Swagger de l'API backend (OpenAPI 3) |
 | http://localhost:8000/docs | Swagger du service IA |
 | http://localhost:4000/api/health | Santé du backend |
 
