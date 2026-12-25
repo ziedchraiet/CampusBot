@@ -1,0 +1,70 @@
+name: CT
+
+# Évaluation continue de la qualité du RAG (Continuous Testing / Evaluation).
+# - à chaque modification du service IA : recherche rejouée sur le jeu de référence (sans LLM) ;
+# - chaque lundi et à la demande : + réponses générées par le LLM (secret LLM_API_KEY).
+# Le job échoue si une métrique passe sous son seuil (ai-service/app/quality_gate.py).
+
+on:
+  pull_request:
+    paths: ["ai-service/**", ".github/workflows/ct.yml"]
+  push:
+    branches: [main, develop]
+    paths: ["ai-service/**", ".github/workflows/ct.yml"]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      generate:
+        description: "Nombre de réponses générées par le LLM (0 = recherche seule)"
+        default: "12"
+
+concurrency:
+  group: ct-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rag-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ai-service
+    env:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements*.txt
+      - name: Installer les dépendances (torch CPU)
+        run: |
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r requirements.txt
+      - name: Cache des modèles (embeddings + reranker)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ hashFiles('ai-service/app/config.py') }}
+      - name: Nombre de réponses générées
+        id: mode
+        run: |
+          case "${{ github.event_name }}" in
+            schedule) n=12 ;;
+            workflow_dispatch) n="${{ github.event.inputs.generate }}" ;;
+            *) n=0 ;;
+          esac
+          echo "generate=$n" >> "$GITHUB_OUTPUT"
+      - name: Porte de qualité du RAG
+        run: python -m app.quality_gate --generate ${{ steps.mode.outputs.generate }} --json metriques.json
+      - name: Archiver les métriques
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metriques-rag
+          path: ai-service/metriques.json
+          if-no-files-found: ignore

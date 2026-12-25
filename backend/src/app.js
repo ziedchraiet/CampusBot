@@ -1,12 +1,14 @@
 import cors from 'cors';
 import express from 'express';
 import multer from 'multer';
+import swaggerUi from 'swagger-ui-express';
 
 import { AiServiceError } from './aiClient.js';
 import { requireAuth } from './middleware/auth.js';
 import { authRouter } from './routes/auth.js';
 import { chatRouter } from './routes/chat.js';
 import { documentsRouter } from './routes/documents.js';
+import { openapi } from './openapi.js';
 
 /** Construit l'application Express. Les dépendances sont injectées (testable sans BDD ni IA). */
 export const createApp = ({ repo, ai, config }) => {
@@ -24,6 +26,17 @@ export const createApp = ({ repo, ai, config }) => {
       return res.status(503).json({ status: 'database unavailable' });
     }
   });
+
+  // Documentation interactive (Swagger UI) et spécification OpenAPI brute
+  app.get('/api/openapi.json', (_req, res) => res.json(openapi));
+  app.use(
+    '/api/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openapi, {
+      customSiteTitle: 'CampusBot — API',
+      swaggerOptions: { persistAuthorization: true },
+    }),
+  );
 
   app.use('/api/auth', authRouter({ repo, config, auth }));
   app.use('/api', chatRouter({ repo, ai, auth, config }));

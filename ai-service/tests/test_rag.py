@@ -54,3 +54,4 @@ def test_citations_are_normalized():
     assert (
         normalize_citations("Oui【2】, voir aussi [^1] et [3].") == "Oui[2], voir aussi [1] et [3]."
     )
+    assert normalize_citations("Non【1†L1-L3】【2†source】.") == "Non[1][2]."

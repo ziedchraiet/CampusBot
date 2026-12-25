@@ -79,6 +79,7 @@ docker compose exec ai-service python -m app.cli
 | URL | Service |
 | :--- | :--- |
 | http://localhost:3000 | Application CampusBot |
+| http://localhost:3000/api/docs | Swagger de l'API backend (OpenAPI 3) |
 | http://localhost:8000/docs | Swagger du service IA |
 | http://localhost:4000/api/health | Santé du backend |
 
@@ -124,7 +125,23 @@ cd frontend && npm run build
 ```
 
 La CI GitHub Actions exécute ces étapes à chaque push et pull request, et valide les manifests
-Kubernetes (kustomize + kubeconform). Couverture du service IA : 85 %.
+Kubernetes (kustomize + kubeconform). Couverture du service IA : 89 %. La CD publie les images
+Docker sur ghcr.io (et déploie `main`), la CT vérifie la qualité du RAG à chaque changement :
+voir [docs/ci_cd_ct.md](docs/ci_cd_ct.md).
+
+### PoC de la brique IA (séance 3)
+
+Script autonome, sans base de données ni serveur : les PDF de `data/raw/` sont indexés en mémoire,
+puis chaque question passe par le même pipeline que l'API et ressort validée par le schéma Pydantic
+`AIAnalysisResult`, avec sa latence. La classe réutilisable est `AIService`
+([ai-service/app/ai_service.py](ai-service/app/ai_service.py)).
+
+```bash
+cd ai-service
+python poc_inference.py               # 3 questions réelles puis 5 cas limites
+python poc_inference.py -q "Combien coûte la 3e année ?"
+python poc_inference.py --benchmark   # tableau de docs/ai_benchmark.md
+```
 
 ### Évaluation du RAG
 
@@ -164,6 +181,8 @@ docker compose exec ai-service python -m app.evaluation --generate --judge --out
 - [Architecture et schéma de la base](docs/architecture.md)
 - [Choix de la base vectorielle](docs/choix_base_vectorielle.md)
 - [Évaluation du RAG](docs/evaluation.md)
+- [Benchmark de la brique IA (séance 3)](docs/ai_benchmark.md)
+- [Chaîne CI / CD / CT](docs/ci_cd_ct.md)
 - [Déploiement en ligne](docs/deploiement.md)
 - [Déploiement Kubernetes](docs/kubernetes.md)
 - [Présentation (PDF)](docs/CampusBot_Presentation.pdf)
@@ -189,6 +208,7 @@ docker compose exec ai-service python -m app.evaluation --generate --judge --out
 - [x] S2 — Architecture, schéma de la base, Docker Compose, pipeline d'indexation
 - [ ] S2 — Constituer le corpus réel (20 à 50 PDF officiels)
 - [x] S3 — Jeu de questions de test, mesure Recall@k, MRR, faithfulness et relevance
+- [x] S3 — PoC autonome de la brique IA (`poc_inference.py`), classe `AIService`, benchmark
 - [x] S4–S5 — Réponse en streaming (SSE), avis utile / pas utile, traces et statistiques
 - [x] S5 — Envoi et gestion des documents depuis l'application
 - [x] S6 — Couverture de tests ≥ 80 % (85 %), typage mypy dans la CI

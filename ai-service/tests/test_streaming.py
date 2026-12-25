@@ -16,7 +16,13 @@ def feed_all(pieces):
 
 @pytest.mark.parametrize(
     "pieces",
-    [["Oui 【", "1】."], ["Oui [", "^1] et [2]."], ["Oui ", "【1", "】", " fin"], ["[1", "]"]],
+    [
+        ["Oui 【", "1】."],
+        ["Oui [", "^1] et [2]."],
+        ["Oui ", "【1", "】", " fin"],
+        ["[1", "]"],
+        ["Non【1†L", "1-L3】", "【2†L4-L9】."],
+    ],
 )
 def test_citations_split_across_chunks_are_normalized(pieces):
     assert "[1]" in feed_all(pieces)
