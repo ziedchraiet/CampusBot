@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusBot · Démo live pas à pas</title>
+<style>
+  :root { --ink:#1a1d23; --muted:#6b7280; --line:#e5e7eb; --accent:#0f766e; --admin:#b45309; --soft:#f6f7f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 28px; }
+  .box { background:var(--soft); border-radius:10px; padding:16px 18px; margin-bottom:28px; }
+  .box p { margin:4px 0; }
+  code, .mono { font-family:ui-monospace, Menlo, monospace; font-size:14px; }
+  h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:36px 0 12px; }
+  ol { list-style:none; padding:0; margin:0; counter-reset:s; }
+  li { counter-increment:s; position:relative; padding:14px 0 14px 46px; border-bottom:1px solid var(--line); }
+  li::before { content:counter(s); position:absolute; left:0; top:14px; width:30px; height:30px; border-radius:50%;
+               background:var(--ink); color:#fff; font-size:14px; font-weight:600; display:grid; place-items:center; }
+  .who { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.06em; padding:2px 8px; border-radius:99px;
+         color:#fff; background:var(--accent); margin-right:6px; vertical-align:2px; }
+  .who.admin { background:var(--admin); }
+  .act { font-weight:600; }
+  .prompt { display:flex; align-items:center; gap:10px; margin:8px 0 6px; padding:10px 12px; border:1px solid var(--line);
+            border-radius:8px; background:#fff; }
+  .prompt span { flex:1; font-family:ui-monospace, Menlo, monospace; font-size:15px; }
+  .prompt button { border:1px solid var(--line); background:var(--soft); border-radius:6px; padding:4px 10px; font-size:13px;
+                   cursor:pointer; color:var(--ink); }
+  .prompt button.ok { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .file { font-family:ui-monospace, Menlo, monospace; font-size:14px; background:#fff7ed; padding:1px 6px; border-radius:4px; }
+  .exp { color:var(--muted); font-size:14px; margin:2px 0 0; }
+  .exp b { color:var(--ink); font-weight:600; }
+  .say { font-size:14px; margin:4px 0 0; font-style:italic; color:#374151; }
+  footer { margin-top:40px; color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Démo live CampusBot</h1>
+  <p class="sub">Suivez les étapes dans l’ordre. Tapez le texte, uploadez le fichier, regardez le résultat.</p>
+
+  <div class="box">
+    <p><b>Application :</b> <code>http://localhost:13000</code></p>
+    <p><b>Étudiant :</b> <code>etudiant@ecole.tn</code> / <code>Password123!</code> (fenêtre normale)</p>
+    <p><b>Admin :</b> <code>admin@ecole.tn</code> / <code>Password123!</code> (fenêtre privée, à côté)</p>
+    <p><b>Les PDF :</b> dans ce dossier, <code>validation/demo_live/PDF_a_uploader/</code> (1 sous-dossier par étape)</p>
+    <p><b>Repartir de zéro :</b> <code>./validation/demo_live/reset_demo.sh</code> (vide tout et recrée les 2 comptes)</p>
+  </div>
+
+  <h2>Partie 1 · La base est vide</h2>
+  <ol>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Connectez-vous, puis tapez :</span>
+      <div class="prompt"><span>Combien coûte un duplicata de carte d'étudiant ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>« Les documents officiels ne permettent pas de répondre à cette question. »</b></p>
+      <p class="say">« Aucun document n’est indexé : le bot refuse au lieu d’inventer. »</p>
+    </li>
+  </ol>
+
+  <h2>Partie 2 · L’admin ajoute les documents</h2>
+  <ol style="counter-reset:s 1">
+    <li>
+      <span class="who admin">ADMIN</span><span class="act">Connectez-vous → Documents → Choisir des PDF → ouvrez <code>1_Etape2_les_4_documents</code> → sélectionnez tout (Cmd+A) :</span>
+      <p style="margin:8px 0 0"><span class="file">Reglement_des_etudes_2026-2027.pdf</span><br>
+         <span class="file">Procedures_scolarite_2026-2027.pdf</span><br>
+         <span class="file">Charte_informatique_et_numerique.pdf</span><br>
+         <span class="file">Guide_vie_associative_et_clubs.pdf</span></p>
+      <p class="exp">Attendu : les 4 documents apparaissent dans la liste avec leurs pages et passages.</p>
+    </li>
+  </ol>
+
+  <h2>Partie 3 · L’étudiant pose ses questions</h2>
+  <ol style="counter-reset:s 2">
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Retapez la même question :</span>
+      <div class="prompt"><span>Combien coûte un duplicata de carte d'étudiant ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>20 dinars</b>, source Procédures scolarité p. 1. Cliquez sur la source pour montrer l’extrait.</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez (calcul) :</span>
+      <div class="prompt"><span>J'ai imprimé 400 pages ce semestre, combien je paie ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>5 dinars</b> (400 − 300 gratuites = 100 pages × 0,050 dinar).</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez (appliquer une date limite) :</span>
+      <div class="prompt"><span>Si j'abandonne mes études le 5 novembre, est-ce que mes frais sont remboursés ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>Non</b>, il fallait prévenir avant le 31 octobre (Règlement, art. 41, p. 7).</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez (pourcentage) :</span>
+      <div class="prompt"><span>Notre club scientifique reçoit combien en novembre au maximum ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>1 800 dinars</b> (60 % de 3 000).</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez en anglais :</span>
+      <div class="prompt"><span>Can I enter the exam room if I arrive 40 minutes late?</span><button>Copier</button></div>
+      <p class="exp">Attendu : réponse <b>en anglais</b> : <b>No</b>, max 30 minutes de retard (Règlement p. 3).</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez (hors des documents) :</span>
+      <div class="prompt"><span>Quel est le mot de passe du wifi de l'école ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>refus</b>. L’information n’est dans aucun document.</p>
+    </li>
+  </ol>
+
+  <h2>Partie 4 · Un nouveau document, pris en compte tout de suite</h2>
+  <ol style="counter-reset:s 8">
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez :</span>
+      <div class="prompt"><span>Quelle est la date limite pour candidater à une mobilité à l'étranger ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>refus</b>. Le guide mobilité n’est pas encore dans la base.</p>
+    </li>
+    <li>
+      <span class="who admin">ADMIN</span><span class="act">Documents → Choisir des PDF → uploadez depuis <code>2_Etape10_guide_mobilite</code> :</span>
+      <p style="margin:8px 0 0"><span class="file">Guide_mobilite_internationale_2026-2027.pdf</span></p>
+      <p class="exp">Attendu : indexé en quelques secondes, 5 documents dans la liste.</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Retapez la même question :</span>
+      <div class="prompt"><span>Quelle est la date limite pour candidater à une mobilité à l'étranger ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>15 février 2027 à 23 h 59</b>, source Guide mobilité p. 1.</p>
+      <p class="say">« Pas de redémarrage, pas de réentraînement : le document est utilisable dès l’upload. »</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez (règle avec exception) :</span>
+      <div class="prompt"><span>J'ai 12,5 de moyenne et un niveau B2 en français, puis-je partir à l'Université Laval ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>Non</b>, le Canada exige au moins 14/20.</p>
+    </li>
+    <li>
+      <span class="who">ÉTUDIANT</span><span class="act">Tapez (deux documents croisés) :</span>
+      <div class="prompt"><span>Est-ce que présider un club m'aide à partir en mobilité ?</span><button>Copier</button></div>
+      <p class="exp">Attendu : <b>Oui, 10 points</b> dans le classement. Sources : Vie associative + Guide mobilité.</p>
+    </li>
+  </ol>
+
+  <h2>Partie 5 · Cas limite</h2>
+  <ol style="counter-reset:s 13">
+    <li>
+      <span class="who admin">ADMIN</span><span class="act">Documents → Choisir des PDF → uploadez depuis <code>3_Etape14_pdf_scanne</code> :</span>
+      <p style="margin:8px 0 0"><span class="file">Document_scanne_sans_texte.pdf</span></p>
+      <p class="exp">Attendu : <b>refusé</b> avec « aucun texte (PDF scanné ?) ». Les autres documents restent intacts.</p>
+    </li>
+    <li>
+      <span class="who admin">ADMIN</span><span class="act">Ouvrez l’onglet Statistiques</span>
+      <p class="exp">Attendu : nombre de réponses, questions sans réponse, satisfaction, temps de réponse, jetons consommés.</p>
+    </li>
+  </ol>
+
+  <footer>
+    Astuce : laissez ~15 s entre deux questions (quota gratuit Groq ≈ 5 questions/min).<br>
+    Si une question est refusée par erreur, retapez-la une fois.
+  </footer>
+</main>
+<script>
+  document.querySelectorAll('.prompt button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent;
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+           t.select(); document.execCommand('copy'); t.remove(); }
+    b.textContent = 'Copié ✓'; b.classList.add('ok');
+    setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('ok'); }, 1500);
+  }));
+</script>
+</body>
+</html>
